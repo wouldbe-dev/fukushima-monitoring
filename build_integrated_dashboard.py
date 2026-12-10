@@ -1252,9 +1252,10 @@ function renderStationChart() {
       }
     }
   }
-  const cmpSt = cmpSid && STATIONS[cmpSid] ? STATIONS[cmpSid] : null;
+  const hasBtmOverlay = $("stBtmOverlayChk").checked && otherDepth && st.media[otherDepth]?.length;
+  const cmpSt = cmpId && STATIONS[cmpId] ? STATIONS[cmpId] : null;
   const stExpTitle = `${st.label}（${meta.label}）｜${nucKey} 推移（${meta.unit}）`
-    + (showBtmOverlay ? "［表層 vs 底層］" : "")
+    + (hasBtmOverlay ? "［表層 vs 底層］" : "")
     + (cmpSt ? ` vs ${cmpSt.label}` : "");
   drawTimeScatter("stChart", series, {log: useLog, logFloor: 0.01, showAlps: isH3, refLines, title: stExpTitle});
   $("stLegend").innerHTML = legHtml;
