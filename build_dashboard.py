@@ -748,12 +748,207 @@ function downloadCsv(filename, headers, rows) {
 
 function saveCanvasPng(canvasId, filename) {
   const cv = $(canvasId);
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const cw = Math.max(300, Math.round(rect.width || cv.width));
+  const ch = Math.max(200, Math.round(rect.height || cv.height));
+  const dpr = Math.max(1, Math.min(3, cv.width / cw || (window.devicePixelRatio || 1)));
+
+  const card = cv.closest(".card");
+  const titleEl = card ? card.querySelector(".card-head h2, .card-head h3") : null;
+  const titleText = titleEl ? titleEl.textContent.replace(/\s+/g, " ").trim() : "";
+  const legEl = card ? card.querySelector(".legend") : null;
+  const srcEl = card ? card.querySelector(".src-line") : null;
+  const srcText = srcEl ? srcEl.textContent.replace(/\s+/g, " ").trim() : "";
+
+  const legendItems = [];
+  if (legEl) {
+    legEl.querySelectorAll(".legend-item").forEach(el => {
+      const ecs = getComputedStyle(el);
+      if (ecs.display === "none" || ecs.visibility === "hidden") return;
+      const label = el.textContent.replace(/\s+/g, " ").trim();
+      if (!label) return;
+      const sw = el.querySelector(".swatch");
+      let style = {kind: "rect", fill: "#475569", stroke: "", swW: 11, swH: 11, bold: !!el.querySelector("b")};
+      if (sw) {
+        const scs = getComputedStyle(sw);
+        const bg = scs.backgroundColor && scs.backgroundColor !== "rgba(0, 0, 0, 0)" && scs.backgroundColor !== "transparent" ? scs.backgroundColor : "";
+        const btc = scs.borderTopColor || "";
+        const btw = parseFloat(scs.borderTopWidth) || 0;
+        const sh = parseFloat(scs.height) || 11;
+        if (sw.classList.contains("dashed")) {
+          style.kind = "dashed";
+          style.stroke = btc || "#dc2626";
+          style.swW = 16; style.swH = Math.max(2, btw || 2);
+        } else if (sw.classList.contains("circle")) {
+          style.kind = "circle";
+          style.fill = bg || "#ffffff";
+          style.stroke = btw > 0 ? btc : "";
+          style.swW = 10; style.swH = 10;
+        } else if (sh <= 5) {
+          style.kind = "line";
+          style.fill = bg || btc || "#475569";
+          style.swW = 16; style.swH = Math.max(2, sh);
+        } else {
+          style.kind = "rect";
+          style.fill = bg || "#475569";
+          style.stroke = btw > 0 ? btc : "";
+          style.swW = 11; style.swH = 11;
+        }
+      }
+      legendItems.push({label, style});
+    });
+  }
+
+  // 計測用コンテキスト
+  const mCv = document.createElement("canvas");
+  const mCtx = mCv.getContext("2d");
+  const fontFamily = "'Yu Gothic UI', 'Meiryo', 'Segoe UI', sans-serif";
+  const padX = 18, padTop = 14, padBot = 12;
+  const outW = cw + padX * 2;
+  const maxTextW = cw;
+
+  const wrapChars = (ctx, text, maxW) => {
+    if (!text) return [];
+    const lines = [];
+    let cur = "";
+    for (const c of text) {
+      if (cur && ctx.measureText(cur + c).width > maxW) {
+        lines.push(cur);
+        cur = c;
+      } else {
+        cur += c;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+
+  // タイトル行の折り返し計測
+  mCtx.font = `700 14.5px ${fontFamily}`;
+  const titleLines = wrapChars(mCtx, titleText, maxTextW);
+  const titleH = titleLines.length ? titleLines.length * 20 + 8 : 0;
+
+  // 凡例の複数行折り返しレイアウト計算
+  const legRows = [];
+  if (legendItems.length) {
+    let row = [], rx = 0;
+    const itemGap = 16, swGap = 6;
+    for (const it of legendItems) {
+      mCtx.font = `${it.style.bold ? 700 : 500} 11.5px ${fontFamily}`;
+      const tw = Math.ceil(mCtx.measureText(it.label).width);
+      const iw = it.style.swW + swGap + tw;
+      if (row.length && rx + iw > maxTextW) {
+        legRows.push(row);
+        row = []; rx = 0;
+      }
+      row.push({...it, x: rx, tw, iw});
+      rx += iw + itemGap;
+    }
+    if (row.length) legRows.push(row);
+  }
+  const legLineH = 19;
+  const legH = legRows.length ? legRows.length * legLineH + 10 : 0;
+
+  // 出典行の折り返し計測
+  mCtx.font = `400 10.5px ${fontFamily}`;
+  const srcLines = wrapChars(mCtx, srcText, maxTextW);
+  const srcH = srcLines.length ? srcLines.length * 15 + 6 : 0;
+
+  const outH = padTop + titleH + ch + legH + srcH + padBot;
   const tmp = document.createElement("canvas");
-  tmp.width = cv.width; tmp.height = cv.height;
+  tmp.width = Math.round(outW * dpr);
+  tmp.height = Math.round(outH * dpr);
   const ctx = tmp.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  // 白背景
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, tmp.width, tmp.height);
-  ctx.drawImage(cv, 0, 0);
+  ctx.fillRect(0, 0, outW, outH);
+
+  let curY = padTop;
+  // 1) タイトル描画
+  if (titleLines.length) {
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `700 14.5px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    for (const ln of titleLines) {
+      ctx.fillText(ln, padX, curY);
+      curY += 20;
+    }
+    curY += 8;
+  }
+
+  // 2) 元グラフキャンバスを合成
+  ctx.drawImage(cv, padX, curY, cw, ch);
+  curY += ch;
+
+  // 3) 凡例描画
+  if (legRows.length) {
+    curY += 8;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const row of legRows) {
+      const cy = curY + legLineH / 2;
+      for (const it of row) {
+        const sx = padX + it.x;
+        const st = it.style;
+        ctx.save();
+        if (st.kind === "dashed") {
+          ctx.strokeStyle = st.stroke;
+          ctx.lineWidth = st.swH;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(sx, cy);
+          ctx.lineTo(sx + st.swW, cy);
+          ctx.stroke();
+        } else if (st.kind === "line") {
+          ctx.fillStyle = st.fill;
+          ctx.fillRect(sx, cy - st.swH / 2, st.swW, st.swH);
+        } else if (st.kind === "circle") {
+          const r = st.swW / 2;
+          ctx.beginPath();
+          ctx.arc(sx + r, cy, r - (st.stroke ? 0.8 : 0), 0, Math.PI * 2);
+          ctx.fillStyle = st.fill;
+          ctx.fill();
+          if (st.stroke) {
+            ctx.strokeStyle = st.stroke;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = st.fill;
+          ctx.fillRect(sx, cy - st.swH / 2, st.swW, st.swH);
+          if (st.stroke) {
+            ctx.strokeStyle = st.stroke;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(sx, cy - st.swH / 2, st.swW, st.swH);
+          }
+        }
+        ctx.restore();
+        ctx.fillStyle = "#334155";
+        ctx.font = `${st.bold ? 700 : 500} 11.5px ${fontFamily}`;
+        ctx.fillText(it.label, sx + st.swW + 6, cy);
+      }
+      curY += legLineH;
+    }
+    curY += 2;
+  }
+
+  // 4) 出典描画
+  if (srcLines.length) {
+    curY += 4;
+    ctx.fillStyle = "#64748b";
+    ctx.font = `400 10.5px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    for (const ln of srcLines) {
+      ctx.fillText(ln, padX, curY);
+      curY += 15;
+    }
+  }
+
   const a = document.createElement("a");
   a.href = tmp.toDataURL("image/png");
   a.download = filename;
