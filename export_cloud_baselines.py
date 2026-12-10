@@ -38,6 +38,42 @@ def main():
             acc = ead.extract_accident_workbook(bks[-1])
     if not acc:
         raise RuntimeError("事故データ集ブックが見つかりません")
+
+    # Excelが開かれてスキップされた場合でも update_accident_cloud.py の最新差分を統合
+    st_p = CACHE_DIR / "accident_state.json"
+    if st_p.exists():
+        try:
+            st = json.loads(st_p.read_text(encoding="utf-8"))
+            # workers: 年月キーでマージ
+            if st.get("workers"):
+                wm = {r[0]: r[1] for r in acc.get("workers", [])}
+                for r in st["workers"]:
+                    if r[0] not in wm:
+                        wm[r[0]] = r[1]
+                acc["workers"] = [[k, wm[k]] for k in sorted(wm.keys())]
+            # rain_m: 年月キーでマージ
+            if st.get("rain_m"):
+                rm = {r[0]: r[1] for r in acc.get("rain_m", [])}
+                for r in st["rain_m"]:
+                    if r[0] not in rm:
+                        rm[r[0]] = r[1]
+                acc["rain_m"] = [[k, rm[k]] for k in sorted(rm.keys())]
+            # discharge: 回次キーでマージ
+            if st.get("discharge"):
+                dm = {r[0]: r for r in acc.get("discharge", [])}
+                for r in st["discharge"]:
+                    if r[0] not in dm:
+                        dm[r[0]] = r
+                acc["discharge"] = [dm[k] for k in sorted(dm.keys())]
+            # trouble: (日付, 件名) で未収録を追加
+            if st.get("trouble"):
+                seen = {(r[0], r[1]) for r in acc.get("trouble", [])}
+                extra = [r for r in st["trouble"] if (r[0], r[1]) not in seen]
+                if extra:
+                    acc["trouble"] = sorted(acc.get("trouble", []) + extra, key=lambda x: x[0], reverse=True)
+        except Exception as e:
+            print(f"  [warn] accident_state.json マージスキップ: {e}")
+
     acc["source_workbook"] = "accident_base.json"
     (DATA_DIR / "accident_base.json").write_text(
         json.dumps(acc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

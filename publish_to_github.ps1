@@ -1,44 +1,204 @@
 ﻿# ローカルPC（日本IP：東電Akamai遮断なし）から全データを最新化し、
-# クラウド用ベースライン(data/)を更新して GitHub Pages へ自動反映するスクリプト
-#   .\publish_to_github.ps1           … 全データ取得 → ベースライン更新 → コミット＆Push
-#   .\publish_to_github.ps1 -Offline  … キャッシュからベースライン更新 → コミット＆Push
+# ローカルExcel 2冊（開いている場合は自動スキップ）＆クラウド用ベースライン(data/)を更新して
+# GitHub Pages へ自動反映するスクリプト（Windows タスクスケジューラ無人・非表示実行対応）
+#
+# 使い方:
+#   .\publish_to_github.ps1                … 全系統取得 ＋ Excel更新(未オープン時) ＋ GitHub Push
+#   .\publish_to_github.ps1 -SkipExcel     … Excelブックは触らず Webデータ＆GitHub Push のみ
+#   .\publish_to_github.ps1 -NoPush        … ローカル更新＆HTML生成のみ（Pushしない）
+#   .\publish_to_github.ps1 -Offline       … キャッシュからベースライン更新＆再ビルド
 param(
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$SkipExcel,
+    [switch]$NoPush
 )
+
 $ErrorActionPreference = "Stop"
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $env:PYTHONIOENCODING = "utf-8"
+$env:GIT_TERMINAL_PROMPT = "0"
 
-Write-Host "=== 1/6 海側サンプリングポイント最新化 ==="
-$a1 = @("fetch_seaside.py"); if ($Offline) { $a1 += "--offline" }
-& python @a1; if ($LASTEXITCODE -ne 0) { throw "fetch_seaside 失敗" }
+# タスクスケジューラ実行時でも確実にリポジトリルートを作業ディレクトリにする
+Set-Location -LiteralPath $PSScriptRoot
 
-Write-Host "`n=== 2/6 廃炉拡張データ（RO H-3・ALPS比率・PCV/注水量・MP）最新化 ==="
-$a2 = @("fetch_plant_ext.py"); if ($Offline) { $a2 += "--offline" }
-& python @a2; if ($LASTEXITCODE -ne 0) { throw "fetch_plant_ext 失敗" }
+# ログ出力設定（Start-Transcriptは非表示実行でWin32 0x5エラーになるため直接ファイル追記）
+$logDir = Join-Path $PSScriptRoot "logs"
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
+$logFile = Join-Path $logDir ("publish_" + (Get-Date -Format "yyyyMMdd_HHmmss") + ".log")
 
-Write-Host "`n=== 3/6 NUCIA 福島第一（リスト＋詳細）差分更新 ==="
-$a3 = @("fetch_nucia.py"); if ($Offline) { $a3 += "--offline" }
-& python @a3; if ($LASTEXITCODE -ne 0) { throw "fetch_nucia 失敗" }
-
-Write-Host "`n=== 4/6 魚介類PDF・事故データ集（作業員OCR・一斉メール・放出量等）差分更新 ==="
-if (-not $Offline) {
-    & python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)"
-    & python update_accident_cloud.py
+function Write-Log {
+    param([string]$Message)
+    $line = "[$(Get-Date -Format 'HH:mm:ss')] $Message"
+    Add-Content -LiteralPath $logFile -Value $line -Encoding UTF8
+    Write-Host $line
 }
 
-Write-Host "`n=== 5/6 クラウド用ベースライン (data/) ＆ 統合HTML生成 ==="
-& python export_cloud_baselines.py; if ($LASTEXITCODE -ne 0) { throw "export_cloud_baselines 失敗" }
-& python build_integrated_dashboard.py; if ($LASTEXITCODE -ne 0) { throw "build_integrated_dashboard 失敗" }
+function Invoke-Logged {
+    param(
+        [string]$Exe,
+        [string[]]$ArgList
+    )
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Exe @ArgList 2>&1 | ForEach-Object {
+            $txt = $_.ToString()
+            Add-Content -LiteralPath $logFile -Value $txt -Encoding UTF8
+            Write-Host $txt
+        }
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+}
 
-Write-Host "`n=== 6/6 GitHub へPush（GitHub Actions が自動で Pages 公開） ==="
-git add data/
-$st = git status --porcelain data/
-if ($st) {
-    $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
-    git commit -m "Update monitoring data ($stamp)"
-    git push origin main
-    Write-Host "Push完了: 数分以内に GitHub Pages へ自動反映されます。"
-} else {
-    Write-Host "data/ に変更はありませんでした。"
+function Resolve-ToolPath {
+    param([string]$Name, [string[]]$Candidates)
+    $cmd = Get-Command $Name -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    foreach ($c in $Candidates) {
+        if ($c -and (Test-Path -LiteralPath $c)) { return $c }
+    }
+    throw "$Name が見つかりません。PATH を確認してください。"
+}
+
+function Test-ExcelUnlocked {
+    param([string]$Path)
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $false }
+    $dir = Split-Path -Parent $Path
+    $leaf = Split-Path -Leaf $Path
+    $lockFile = Join-Path $dir ("~$" + $leaf)
+    if (Test-Path -LiteralPath $lockFile) { return $false }
+    try {
+        $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $fs.Close()
+        $fs.Dispose()
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+$py = Resolve-ToolPath "python" @(
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"),
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe"),
+    "C:\Python312\python.exe"
+)
+$git = Resolve-ToolPath "git" @(
+    "C:\Program Files\Git\cmd\git.exe",
+    "C:\Program Files (x86)\Git\cmd\git.exe"
+)
+$psExe = "powershell.exe"
+
+try {
+    Write-Log "=== 開始 (Python: $py) ==="
+    $warnings = @()
+
+    # --- 1/7 海側サンプリングポイント（海水表層・底層・海底土・護岸地下水・排水路） ---
+    Write-Log "=== 1/7 海側サンプリングポイント最新化 ==="
+    $a1 = @("fetch_seaside.py"); if ($Offline) { $a1 += "--offline" }
+    $rc = Invoke-Logged $py $a1
+    if ($rc -ne 0) { $warnings += "fetch_seaside (exit=$rc)"; Write-Log "[WARN] fetch_seaside exit=$rc (既存データ保持して継続)" }
+
+    # --- 2/7 廃炉拡張データ（RO入口H-3・ALPS 5区分・1〜3号機PCV/注水量・MP-1〜8） ---
+    Write-Log "=== 2/7 廃炉拡張データ最新化 ==="
+    $a2 = @("fetch_plant_ext.py"); if ($Offline) { $a2 += "--offline" }
+    $rc = Invoke-Logged $py $a2
+    if ($rc -ne 0) { $warnings += "fetch_plant_ext (exit=$rc)"; Write-Log "[WARN] fetch_plant_ext exit=$rc (既存データ保持して継続)" }
+
+    # --- 3/7 NUCIA 福島第一（リスト＋詳細） ---
+    Write-Log "=== 3/7 NUCIA 福島第一 差分更新 ==="
+    $a3 = @("fetch_nucia.py"); if ($Offline) { $a3 += "--offline" }
+    $rc = Invoke-Logged $py $a3
+    if ($rc -ne 0) { $warnings += "fetch_nucia (exit=$rc)"; Write-Log "[WARN] fetch_nucia exit=$rc (既存データ保持して継続)" }
+
+    # config.json 読み込み（ローカル専用・Git管理外）
+    $cfgPath = Join-Path $PSScriptRoot "config.json"
+    $cfg = if (Test-Path -LiteralPath $cfgPath) { Get-Content -Raw -Encoding UTF8 $cfgPath | ConvertFrom-Json } else { $null }
+
+    # --- 4/7 魚介類・海藻類（PDF取得 ＋ 開いていなければ魚類Excel更新） ---
+    Write-Log "=== 4/7 魚介類・海藻類 差分更新 ==="
+    if (-not $Offline) {
+        $fishWb = if ($cfg -and $cfg.fish_workbook) { $cfg.fish_workbook } else { "" }
+        if (-not $SkipExcel -and $fishWb -and (Test-ExcelUnlocked $fishWb)) {
+            Write-Log "魚類Excelブックが未使用のため自動更新を実行します..."
+            $rc = Invoke-Logged $psExe @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "run_fish_update.ps1"), "-Yes")
+            if ($rc -ne 0) {
+                $warnings += "run_fish_update (exit=$rc)"
+                Write-Log "[WARN] 魚類Excel更新失敗 (exit=$rc) → PDF取得フォールバック実行"
+                $null = Invoke-Logged $py @("-c", "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)")
+            }
+        } else {
+            if (-not $SkipExcel -and $fishWb) {
+                Write-Log "[SKIP] 魚類Excelブックが開いているか未接続のため、PDF取得のみ実行します。"
+            }
+            $rc = Invoke-Logged $py @("-c", "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)")
+            if ($rc -ne 0) { $warnings += "fish_pdf (exit=$rc)"; Write-Log "[WARN] 魚類PDF取得 exit=$rc" }
+        }
+    }
+
+    # --- 5/7 福一事故各種データ集（開いていなければ事故データExcel更新、開いていればクラウド差分のみ） ---
+    Write-Log "=== 5/7 福一事故各種データ集 差分更新 ==="
+    if (-not $Offline) {
+        $accWb = if ($cfg -and $cfg.workbook) { $cfg.workbook } else { "" }
+        if (-not $SkipExcel -and $accWb -and (Test-ExcelUnlocked $accWb)) {
+            Write-Log "事故データ集Excelブックが未使用のため自動更新（作業員OCR含む）を実行します..."
+            $rc = Invoke-Logged $psExe @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "run_update.ps1"), "-Yes")
+            if ($rc -ne 0) {
+                $warnings += "run_update (exit=$rc)"
+                Write-Log "[WARN] 事故データ集Excel更新失敗 (exit=$rc) → クラウド差分更新フォールバック実行"
+                $null = Invoke-Logged $py @("update_accident_cloud.py")
+            }
+        } else {
+            if (-not $SkipExcel -and $accWb) {
+                Write-Log "[SKIP] 事故データ集Excelブックが開いているか未接続のため、Web側差分のみ更新します。"
+            }
+            $rc = Invoke-Logged $py @("update_accident_cloud.py")
+            if ($rc -ne 0) { $warnings += "accident_cloud (exit=$rc)"; Write-Log "[WARN] accident_cloud exit=$rc" }
+        }
+    }
+
+    # --- 6/7 クラウド用ベースライン (data/) ＆ 統合HTML生成 ---
+    Write-Log "=== 6/7 クラウド用ベースライン (data/) ＆ 統合HTML生成 ==="
+    $rc = Invoke-Logged $py @("export_cloud_baselines.py")
+    if ($rc -ne 0) { throw "export_cloud_baselines 失敗 (exit=$rc)" }
+    $rc = Invoke-Logged $py @("build_integrated_dashboard.py")
+    if ($rc -ne 0) { throw "build_integrated_dashboard 失敗 (exit=$rc)" }
+    Copy-Item (Join-Path $PSScriptRoot "output\fukushima_integrated_dashboard.html") (Join-Path $PSScriptRoot "docs\index.html") -Force
+
+    # --- 7/7 GitHub へPush（GitHub Actions が自動で Pages 公開） ---
+    Write-Log "=== 7/7 GitHub へPush ==="
+    if ($NoPush) {
+        Write-Log "(-NoPush 指定のため Push をスキップしました)"
+    } else {
+        $rc = Invoke-Logged $git @("add", "data/")
+        if ($rc -ne 0) { throw "git add 失敗 (exit=$rc)" }
+        $st = & $git status --porcelain data/
+        if ($st) {
+            $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
+            $rc = Invoke-Logged $git @("commit", "-m", "Update monitoring data ($stamp)")
+            if ($rc -ne 0) { throw "git commit 失敗 (exit=$rc)" }
+            $rc = Invoke-Logged $git @("pull", "--rebase", "--autostash", "origin", "main")
+            if ($rc -ne 0) { throw "git pull --rebase 失敗 (exit=$rc)" }
+            $rc = Invoke-Logged $git @("push", "origin", "main")
+            if ($rc -ne 0) { throw "git push 失敗 (exit=$rc)" }
+            Write-Log "Push完了: 数分以内に GitHub Pages へ自動反映されます。"
+        } else {
+            Write-Log "data/ に変更はありませんでした（最新状態です）。"
+        }
+    }
+
+    if ($warnings.Count -gt 0) {
+        Write-Log "[注意] 一部ステップで警告がありましたが処理を完了しました: $($warnings -join ', ')"
+    }
+    Write-Log "=== 正常終了 ==="
+} catch {
+    Write-Log "[ERROR] $_"
+    throw
+} finally {
+    # 古いログを30件までローテーション
+    Get-ChildItem -Path $logDir -Filter "publish_*.log" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip 30 |
+        Remove-Item -Force -ErrorAction SilentlyContinue
 }

@@ -4,6 +4,7 @@ backup/
 out_fix_master/
 cache/
 output/
+logs/
 docs/index.html
 __pycache__/
 *.pyc
