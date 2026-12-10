@@ -1096,6 +1096,8 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     if (p.y > maxY) maxY = p.y;
   }
   if (opts.refY && opts.refY > maxY) maxY = opts.refY;
+  if (opts.minX !== undefined && Number.isFinite(opts.minX)) minX = Math.min(minX, opts.minX);
+  if (opts.maxX !== undefined && Number.isFinite(opts.maxX)) maxX = Math.max(maxX, opts.maxX);
   if (minX === maxX) { minX -= 86400000 * 30; maxX += 86400000 * 30; }
   const xSpan = maxX - minX;
   minX -= xSpan * 0.02; maxX += xSpan * 0.02;
@@ -1106,11 +1108,20 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     const floorY = opts.logFloor || Math.pow(10, Math.floor(Math.log10(Math.max(1e-4, minY))));
     loExp = opts.logMin !== undefined ? Math.floor(Math.log10(opts.logMin)) : Math.floor(Math.log10(Math.min(floorY, Math.max(1e-4, minY))));
     hiExp = opts.logMax !== undefined ? Math.ceil(Math.log10(opts.logMax)) : Math.ceil(Math.log10(Math.max(1e-3, maxY * 1.15)));
+    if (hiExp - loExp < 2) {
+      // 範囲が1桁以内の場合は上下に余白を確保し、目盛りが2本だけになるのを防ぐ
+      loExp = Math.min(loExp, hiExp - 2);
+    }
     yTicks = [];
-    for (let e = loExp; e <= hiExp; e++) yTicks.push(Math.pow(10, e));
+    for (let e = loExp; e <= hiExp; e++) {
+      yTicks.push(Math.pow(10, e));
+      if ((hiExp - loExp) <= 2 && e < hiExp) {
+        yTicks.push(2 * Math.pow(10, e), 5 * Math.pow(10, e));
+      }
+    }
   } else {
     const loVal = minAllY < 0 ? minAllY * 1.08 : 0;
-    const hiVal = maxY > 0 ? maxY * 1.08 : (minAllY < 0 ? 0 : 0.01);
+    const hiVal = maxY > 0 ? maxY * 1.12 : (minAllY < 0 ? 0 : 0.01);
     linNt = niceLinearTicks(loVal, Math.max(loVal + 0.01, hiVal), 6);
     yTicks = linNt.ticks;
   }
@@ -1230,6 +1241,41 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
       ctx.textAlign = "right";
       ctx.textBaseline = "bottom";
       ctx.fillText(rl.label || `基準値 ${rl.y}`, pad.l + plotW - 6, Math.max(pad.t + 18, ry - 5));
+      ctx.restore();
+    }
+  }
+
+  // Optional shaded uncertainty bands between lower and upper bounds
+  if (Array.isArray(opts.bands)) {
+    for (const b of opts.bands) {
+      const pairs = b.pairs || [];
+      if (pairs.length < 2) continue;
+      const gapMs = (b.maxGapDays || 70) * 86400000;
+      const segs = [];
+      let cur = [];
+      for (const p of pairs) {
+        if (cur.length && (p.x - cur[cur.length - 1].x) > gapMs) {
+          if (cur.length >= 2) segs.push(cur);
+          cur = [];
+        }
+        cur.push(p);
+      }
+      if (cur.length >= 2) segs.push(cur);
+      ctx.save();
+      ctx.fillStyle = b.fill || "rgba(37,99,235,0.12)";
+      for (const seg of segs) {
+        ctx.beginPath();
+        seg.forEach((p, idx) => {
+          const px = xMap(p.x), py = yMap(p.hi);
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        for (let i = seg.length - 1; i >= 0; i--) {
+          const p = seg[i];
+          ctx.lineTo(xMap(p.x), yMap(p.lo));
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
