@@ -758,7 +758,8 @@ function saveCanvasPng(canvasId, filename) {
 
   const card = cv.closest(".card");
   const titleEl = card ? card.querySelector(".card-head h2, .card-head h3") : null;
-  const titleText = titleEl ? titleEl.textContent.replace(/\s+/g, " ").trim() : "";
+  const titleText = (cv.dataset.exportTitle || "").trim()
+    || (titleEl ? titleEl.textContent.replace(/\s+/g, " ").trim() : "");
   const legEl = card ? card.querySelector(".legend") : null;
   const srcEl = card ? card.querySelector(".src-line") : null;
   const srcText = srcEl ? srcEl.textContent.replace(/\s+/g, " ").trim() : "";
@@ -1072,6 +1073,7 @@ function fmtAxisJp(v) {
 
 function drawTimeScatter(canvasId, seriesList, opts={}) {
   const cv = $(canvasId);
+  if (opts.title !== undefined) cv.dataset.exportTitle = opts.title || "";
   const {ctx, w, h} = setupCanvas(cv);
 
   const allPts = [];
@@ -1306,6 +1308,7 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
 
 function drawYearlyCompare(canvasId, years, seriesList, opts={}) {
   const cv = $(canvasId);
+  if (opts.title !== undefined) cv.dataset.exportTitle = opts.title || "";
   const {ctx, w, h} = setupCanvas(cv);
 
   let minY = Infinity, maxY = -Infinity;
@@ -1540,7 +1543,8 @@ function drawOverviewChart() {
   }
   const tipFmt = v => metric === "rate100" ? v.toFixed(1) + "%" : metric === "count" ? fmtInt(v) + " 件" : fmtNum(v, 2) + " Bq/kg";
   const yFmt = v => metric === "rate100" ? v.toFixed(0) + "%" : v >= 1000 ? v.toLocaleString("ja-JP") : String(v);
-  drawYearlyCompare("ovChart", ALL_YEARS, series, {log: useLog, bar: isBar, tipFmt, yFmt});
+  const ovLbl = $("ovMetric").selectedOptions[0]?.textContent?.trim() || "";
+  drawYearlyCompare("ovChart", ALL_YEARS, series, {log: useLog, bar: isBar, tipFmt, yFmt, title: `港湾内 vs 港湾外 魚介類 Cs合計 年別推移（${ovLbl}）`});
   $("ovLegend").innerHTML = hasNd && ndMode === "both" ? `
     <span class="legend-item"><span class="swatch" style="background:#d9483b"></span>港湾内 実線=下限(ND=0) / 破線=上限(ND=検出限界)</span>
     <span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>港湾外 実線=下限(ND=0) / 破線=上限(ND=検出限界)</span>` : `
@@ -1641,11 +1645,15 @@ function createCsExplorer(cfg) {
         ptsDet.push({x: r.ts, y: r.nd0, tip: `${r.d} | ${r.sp} ${r.no}\n場所: ${r.pl}\nCs-134: ${r.c134} / Cs-137: ${r.c137}\nCs合計: ${fmtNum(r.nd0, 1)} Bq/kg`});
       }
     }
+    const spSelV = $(cfg.spSel).value, plSelV = $(cfg.plSel).value;
+    const fTags = [spSelV, plSelV].filter(Boolean);
+    const baseT = cfg.chartId === "inChart" ? "港湾内 魚介類 Cs合計 時系列推移（Bq/kg生）" : "港湾外（20km圏内）魚介類 Cs合計 時系列推移（Bq/kg生）";
+    const expT = fTags.length ? `${baseT}｜${fTags.join("・")}` : baseT;
     drawTimeScatter(cfg.chartId, [
       {name: "ND", color: "#94a3b8", alpha: 0.45, points: ptsNd},
       {name: "検出", color: cfg.color, points: ptsDet},
       {name: "100Bq以上", color: cfg.overColor, points: ptsOver},
-    ], {log: useLog, logFloor: 0.1, refY: 100, refLabel: "基準値 100 Bq/kg"});
+    ], {log: useLog, logFloor: 0.1, refY: 100, refLabel: "基準値 100 Bq/kg", title: expT});
 
     // Breakdown tables (species & place)
     function buildGroupTable(tblId, keyProp, selId) {
@@ -1791,7 +1799,9 @@ function renderSeaweed() {
   const csSeries = [...byPl.entries()].map(([k, pts], i) => ({
     name: k, color: SW_COLORS[i % SW_COLORS.length], connect: true, radius: 4.5, points: pts,
   }));
-  drawTimeScatter("swCsChart", csSeries, {log: false});
+  const swTags = [$("swPlace").value, $("swSpecies").value].filter(Boolean);
+  const swSuffix = swTags.length ? `｜${swTags.join("・")}` : "";
+  drawTimeScatter("swCsChart", csSeries, {log: false, title: `海藻類 Cs合計 推移（Bq/kg生）${swSuffix}`});
   $("swCsLegend").innerHTML = csSeries.map(s => `<span class="legend-item"><span class="swatch circle" style="background:${s.color}"></span>${esc(s.name)}</span>`).join("");
 
   // H-3 chart (detected solid, <limit hollow)
@@ -1806,7 +1816,7 @@ function renderSeaweed() {
   drawTimeScatter("swH3Chart", [
     {name: "検出値", color: "#0284c7", radius: 5, points: h3Det},
     {name: "検出限界未満", color: "#64748b", radius: 4.5, points: h3Lim},
-  ], {log: false, showAlps: true});
+  ], {log: false, showAlps: true, title: `海藻類 H-3 組織自由水型 推移（Bq/L）${swSuffix}`});
 
   // Table
   $("swTable").innerHTML = `<thead><tr>
@@ -2003,7 +2013,7 @@ function renderH3() {
   drawTimeScatter("h3Chart", [
     {name: "参考海水 H-3", color: "#f59e0b", radius: 3.8, alpha: 0.75, points: seaPts},
     {name: "魚介類 H-3(自由水)", color: "#0284c7", radius: 4.0, alpha: 0.85, points: fishPts},
-  ], {log: useLog, logFloor: 0.01, showAlps: true});
+  ], {log: useLog, logFloor: 0.01, showAlps: true, title: pl ? `魚介類 トリチウム（H-3）推移（Bq/L）｜${pl}` : "魚介類 トリチウム（H-3）推移（Bq/L）"});
 
   $("h3Table").innerHTML = `<thead><tr>
     <th>採取日</th><th>採取地点</th><th>魚種(部位)</th>
@@ -2031,10 +2041,11 @@ function renderSr() {
       limPts.push({x: r.ts, y: r.sr_lim, hollow: true, color: "#94a3b8", tip: `${r.d} | ${r.pl}\n${r.sp} ${r.no}\nSr-90: ${r.sr} Bq/kg生 (検出限界未満)\n参考Cs合計: ${r.rcs}`});
     }
   }
+  const srTags = [pl, sp].filter(Boolean);
   drawTimeScatter("srChart", [
     {name: "検出限界未満", color: "#94a3b8", radius: 3.6, points: limPts},
     {name: "Sr-90 検出値", color: "#7c3aed", radius: 4.2, points: detPts},
-  ], {log: useLog, logFloor: 0.001});
+  ], {log: useLog, logFloor: 0.001, title: srTags.length ? `魚介類 Sr-90 推移（Bq/kg生）｜${srTags.join("・")}` : "魚介類 Sr-90 推移（Bq/kg生）"});
 
   $("srTable").innerHTML = `<thead><tr>
     <th>採取日</th><th>採取地点</th><th>魚種(部位)</th><th>No.</th>

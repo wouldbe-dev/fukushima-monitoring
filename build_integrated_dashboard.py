@@ -1252,7 +1252,11 @@ function renderStationChart() {
       }
     }
   }
-  drawTimeScatter("stChart", series, {log: useLog, logFloor: 0.01, showAlps: isH3, refLines});
+  const cmpSt = cmpSid && STATIONS[cmpSid] ? STATIONS[cmpSid] : null;
+  const stExpTitle = `${st.label}（${meta.label}）｜${nucKey} 推移（${meta.unit}）`
+    + (showBtmOverlay ? "［表層 vs 底層］" : "")
+    + (cmpSt ? ` vs ${cmpSt.label}` : "");
+  drawTimeScatter("stChart", series, {log: useLog, logFloor: 0.01, showAlps: isH3, refLines, title: stExpTitle});
   $("stLegend").innerHTML = legHtml;
   $("stNote").textContent = `${meta.label} / 全 ${rows.length} 件（検出 ${detVals.length}件・限界未満 ${ptsLim.length}件） ※平均の下限はND=0、上限はND=検出限界値(DL)で算出`;
   const stSrcMap = {
@@ -1480,7 +1484,10 @@ function renderPlantAir() {
     if (v >= 1e4) return (v / 1e4).toLocaleString("ja-JP") + "万";
     return v >= 1000 ? v.toLocaleString("ja-JP") : String(v);
   };
-  drawTimeScatter("plAirChart", series, {log: useLog, logMin: 1, logMax: 1e8, refLines, yFmt: airYFmt});
+  const airTitle = mode === "total" ? "1〜4号機合計 原子炉建屋からの大気への放射性物質放出量（Bq/時）"
+    : mode === "units" ? "1〜4号機別 原子炉建屋からの大気への放射性物質放出量（Bq/時）"
+    : "1〜4号機 原子炉建屋からの大気への放射性物質放出量（Bq/時）";
+  drawTimeScatter("plAirChart", series, {log: useLog, logMin: 1, logMax: 1e8, refLines, yFmt: airYFmt, title: airTitle});
 
   let legHtml = "";
   if (mode === "all" || mode === "units") {
@@ -1504,10 +1511,12 @@ function renderPlantDischarge() {
   const vals = rows.map(r => m === "tritium" ? r[3] : m === "vol" ? r[5] : (typeof r[4] === "number" ? r[4] : 0));
   const col = m === "tritium" ? "#0284c7" : m === "vol" ? "#1d6fd6" : "#f59e0b";
   const unit = m === "tritium" ? "兆Bq" : m === "vol" ? "m³" : "Bq/L (N.D.=0)";
+  const disTitle = `ALPS処理水 海洋放出実績（回次別）｜${$("plDisMetric").selectedOptions[0]?.textContent?.trim() || unit}`;
   drawYearlyCompare("plDisChart", labels, [{name: unit, color: col, values: vals}], {
     bar: true, log: false,
     yFmt: fmtAxisJp,
     tipFmt: v => `${fmtNum(v, 2)} ${unit}`,
+    title: disTitle,
   });
   $("plDisLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>ALPS処理水放出 回次別 ${unit}（計${rows.length}回）</span>`;
 }
@@ -1603,7 +1612,16 @@ function renderPlantWaterDetail() {
     legHtml = `<span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>ALPS等処理水 週間増減量（m³/週、マイナスは海洋放出等による減少）</span>`;
     note = `※ 週次「たまり水」貯蔵量の前週差（2024/7の訂正PDF異常スパイク除外済）。2023年8月の海洋放出開始後は放出期間中にマイナス（純減）となる。`;
   }
-  drawTimeScatter("plWaterDetChart", series, {log: false, refLines});
+  const wdTitles = {
+    ro_sr_conc: "RO処理水（淡水）・Sr処理水・濃縮廃液の貯蔵量推移（m³）",
+    ro_only: "RO処理水（淡水）貯蔵量とタンク容量の推移（m³）",
+    bldg_all: "建屋内滞留水 内訳推移（1〜4号機・PMB・HTI、m³）",
+    bldg_lv: "建屋内滞留水 水位推移（2・3号機・PMB・HTI、T.P. mm）",
+    brine: "濃縮塩水 貯蔵量の推移（m³）",
+    inj_day: "1〜3号機 合計原子炉注水量の推移（m³/日）",
+    alps_wk: "ALPS等処理水 週間増減量の推移（m³/週）",
+  };
+  drawTimeScatter("plWaterDetChart", series, {log: false, refLines, title: wdTitles[mode] || ""});
   $("plWaterDetLegend").innerHTML = legHtml;
   $("plWaterDetNote").textContent = note;
 }
@@ -1705,7 +1723,14 @@ function renderPlantWaste() {
             + `<span class="legend-item"><span class="swatch" style="background:#7c3aed"></span>AREVA 廃スラッジ（m³）</span>`;
     note = `※ 濃縮廃液（最新 ${lastWd ? fmtInt(lastWd[2]) : "-"} m³、DS約100m³含め占有率91%）とAREVA廃スラッジ（最新 ${lastSec ? fmtInt(lastSec[1]) : "-"} m³、占有率74%）の長期保管推移。`;
   }
-  drawTimeScatter("plWasteChart", series, {log: false, refLines});
+  const wasteTitles = {
+    solid_all: "固体廃棄物 保管量の推移（瓦礫類・伐採木・使用済保護衣等、m³）",
+    rubble_brk: "瓦礫類 保管区分別内訳の推移（m³）",
+    trees_brk: "伐採木 保管区分別内訳の推移（m³）",
+    sec_vessels: "水処理二次廃棄物 使用済ベッセル・HIC等 累計本数の推移",
+    sec_sludge: "水処理二次廃棄物 廃スラッジ・濃縮廃液 保管量の推移（m³）",
+  };
+  drawTimeScatter("plWasteChart", series, {log: false, refLines, title: wasteTitles[mode] || ""});
   $("plWasteLegend").innerHTML = legHtml;
   $("plWasteNote").textContent = note;
 }
@@ -1807,6 +1832,7 @@ function renderPlantAlpsRatio() {
       bar: true, log: false,
       yFmt: fmtAxisJp,
       tipFmt: v => `${fmtInt(v)} m³ (${(v / tot * 100).toFixed(1)}%)`,
+      title: `ALPS処理水（告示比<1）vs 処理途上水（≧1）5区分内訳（${al.snapshot_date}現在、m³）`,
     });
     $("plAlpsRatioLegend").innerHTML = al.bands.map(b =>
       `<span class="legend-item"><span class="swatch" style="background:${b.color}"></span>${esc(b.label)}: ${fmtInt(b.m3)}m³ (${b.pct}%)</span>`
@@ -1835,7 +1861,7 @@ function renderPlantAlpsRatio() {
     drawTimeScatter("plAlpsRatioChart", [
       {name: "ALPS処理水等 貯蔵量(m³)", color: "#1d6fd6", connect: true, radius: 1.8, points: sWater},
       {name: "累計海洋放出量(m³)", color: "#0d9488", connect: true, radius: 2.6, points: disPts},
-    ], {log: false, showAlps: true, refLines});
+    ], {log: false, showAlps: true, refLines, title: "ALPS処理水 海洋放出開始以降（2023/8〜）のタンク貯蔵・放出収支（m³）"});
     $("plAlpsRatioLegend").innerHTML = `
       <span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>ALPS処理水等 貯蔵量（m³）</span>
       <span class="legend-item"><span class="swatch" style="background:#0d9488"></span>海洋放出 累計放出量（m³）</span>
@@ -1875,7 +1901,8 @@ function renderPlantReactor() {
   }
   $("plReactorKpis").innerHTML = kpis.join("");
   const refLines = mode !== "inj" ? [{y: 100, label: "冷温停止目安 100℃", color: "#dc2626"}] : [];
-  drawTimeScatter("plReactorChart", series, {log: false, refLines});
+  const reaTitle = `1〜3号機 ${mLbl}の推移（${uStr}、2012〜最新）`;
+  drawTimeScatter("plReactorChart", series, {log: false, refLines, title: reaTitle});
   $("plReactorLegend").innerHTML = unitMeta.map(([,l,c]) => `<span class="legend-item"><span class="swatch" style="background:${c}"></span>${l} ${mLbl} (${uStr})</span>`).join("");
   $("plReactorNote").textContent = `出典: ${pp.source}（2012〜${pp.as_of}・計${pp.weeks.length}週）。1〜3号機ともに20℃〜30℃台で安定推移し、注水量も段階的に低減（6〜9 → 1.4〜2.5 m³/h）。`;
 }
@@ -1921,7 +1948,10 @@ function renderPlantMp() {
     <div class="mini-kpi"><div class="lbl">最新最小</div><div class="val">${minNow ? `${fmtNum(minNow.v, 3)}` : "-"} <span style="font-size:0.72rem;color:var(--muted)">μSv/h (${minNow?.k||""})</span></div></div>
     <div class="mini-kpi"><div class="lbl">2012年比 低減率</div><div class="val" style="color:#15803d">-${redPct}% <span style="font-size:0.72rem;color:var(--muted)">(${maxStart ? fmtNum(maxStart,2) : "-"}→)</span></div></div>`;
 
-  drawTimeScatter("plMpChart", series, {log: useLog, logFloor: 0.1});
+  const mpTitle = grp === "high" ? "敷地境界モニタリングポスト（MP-3・4・5・8）空間線量率の推移（μSv/h）"
+    : grp === "low" ? "敷地境界モニタリングポスト（MP-1・2・6・7）空間線量率の推移（μSv/h）"
+    : "敷地境界モニタリングポスト（MP-1〜8）空間線量率の推移（μSv/h）";
+  drawTimeScatter("plMpChart", series, {log: useLog, logFloor: 0.1, title: mpTitle});
   $("plMpLegend").innerHTML = keys.map(k => {
     const col = MP_COLORS[(parseInt(k.split("-")[1], 10) - 1) % MP_COLORS.length];
     return `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${k}</span>`;
@@ -1937,27 +1967,27 @@ function renderPlantGw() {
       {name:"③合計(①+②)", color:"#0f294a", connect:true, radius:1.8, points: gwd.filter(r=>r[5]!=null).map(r=>({x:Date.parse(r[0]), y:r[5], tip:`${r[0]}〜${r[1]}\n③合計: ${r[5]} m³/日 (①流入:${r[3]} / ②移送:${r[4]})`}))},
       {name:"①建屋流入量", color:"#1d6fd6", connect:true, radius:1.8, points: gwd.filter(r=>r[3]!=null).map(r=>({x:Date.parse(r[0]), y:r[3], tip:`${r[0]}〜${r[1]}\n①建屋流入量: ${r[3]} m³/日`}))},
       {name:"②ドレン移送量", color:"#ea580c", connect:true, radius:1.8, points: gwd.filter(r=>r[2]!=null).map(r=>({x:Date.parse(r[0]), y:r[2], tip:`${r[0]}〜${r[1]} (${r[7]})\n②タービン建屋移送量: ${r[2]} m³/日`}))},
-    ], {log:false});
+    ], {log:false, title:"建屋への地下水・雨水流入量 ＆ 地下水ドレン移送量（m³/日）"});
     $("plGwLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#0f294a"></span>③合計(①+②)</span><span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>①建屋地下水・雨水流入</span><span class="legend-item"><span class="swatch" style="background:#ea580c"></span>②地下水ドレン建屋移送</span>`;
     $("plGwSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">廃炉・汚染水・処理水対策チーム「滞留水の貯蔵状況／建屋流入量・地下水ドレン移送量」</a>`;
   } else if (mode === "vol") {
     drawTimeScatter("plGwChart", [
       {name:"サブドレン", color:"#15803d", connect:true, radius:2.4, points: (ACC.subdrain_m||[]).map(r=>({x:Date.parse(r[0]+"-15"), y:r[1], tip:`${r[0]} サブドレン: ${fmtInt(r[1])} m³ (${r[4]}回)`}))},
       {name:"バイパス", color:"#0284c7", connect:true, radius:2.4, points: (ACC.bypass_m||[]).map(r=>({x:Date.parse(r[0]+"-15"), y:r[1], tip:`${r[0]} バイパス: ${fmtInt(r[1])} m³ (${r[4]}回)`}))},
-    ], {log:false});
+    ], {log:false, title:"サブドレン・地下水バイパス 月間排水量の推移（m³）"});
     $("plGwLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#15803d"></span>サブドレン月間排水量(m³)</span><span class="legend-item"><span class="swatch" style="background:#0284c7"></span>地下水バイパス月間排水量(m³)</span>`;
     $("plGwSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/progress/watermanagement/groundwater_drain/index-j.html" target="_blank" rel="noopener">東京電力「サブドレン・地下水ドレン排水実績」「地下水バイパス排水実績」</a>`;
   } else if (mode === "rain") {
     drawTimeScatter("plGwChart", [
       {name:"浪江降水量", color:"#0284c7", connect:true, radius:2.4, points: (ACC.rain_m||[]).map(r=>({x:Date.parse(r[0]+"-15"), y:r[1], tip:`${r[0]} 浪江月間降水量: ${fmtNum(r[1],1)} mm`}))},
-    ], {log:false});
+    ], {log:false, title:"気象庁 浪江 月間降水量の推移（mm/月）"});
     $("plGwLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#0284c7"></span>気象庁 浪江 月間降水量（mm/月）— 建屋流入量・排水路スパイクの降雨影響確認用</span>`;
     $("plGwSrc").innerHTML = `出典: <a href="https://www.data.jma.go.jp/stats/etrn/" target="_blank" rel="noopener">気象庁 アメダス観測所「浪江」過去の気象データ（月間降水量）</a>`;
   } else {
     drawTimeScatter("plGwChart", [
       {name:"サブドレンH-3", color:"#15803d", connect:true, radius:2.4, points: (ACC.subdrain_m||[]).map(r=>({x:Date.parse(r[0]+"-15"), y:r[3], tip:`${r[0]} サブドレン H-3排出: ${fmtNum(r[3],2)} GBq`}))},
       {name:"バイパスH-3", color:"#0284c7", connect:true, radius:2.4, points: (ACC.bypass_m||[]).map(r=>({x:Date.parse(r[0]+"-15"), y:r[3], tip:`${r[0]} バイパス H-3排出: ${fmtNum(r[3],2)} GBq`}))},
-    ], {log:false});
+    ], {log:false, title:"サブドレン・地下水バイパス 月間トリチウム（H-3）排出量の推移（GBq）"});
     $("plGwLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#15803d"></span>サブドレン月間H-3排出量(GBq)</span><span class="legend-item"><span class="swatch" style="background:#0284c7"></span>地下水バイパス月間H-3排出量(GBq)</span>`;
     $("plGwSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/progress/watermanagement/groundwater_drain/index-j.html" target="_blank" rel="noopener">東京電力「サブドレン・地下水ドレン／地下水バイパス排水実績」</a>`;
   }
@@ -2022,7 +2052,9 @@ function renderPlantDrain() {
     }
   }
   const isH3 = nuc === "H-3";
-  drawTimeScatter("plDrainChart", series, {log: useLog, logFloor: 0.1, showAlps: isH3});
+  const drnTargetLbl = target === "all" ? "構内排水路（全7地点）" : (activeMeta[0]?.[1] || target);
+  const drnAggLbl = $("plDrainAgg").selectedOptions[0]?.textContent?.trim() || "";
+  drawTimeScatter("plDrainChart", series, {log: useLog, logFloor: 0.1, showAlps: isH3, title: `${drnTargetLbl}｜${nuc} 月次推移（${drnAggLbl}）`});
   let legHtml = activeMeta.map(([,l,c]) => `<span class="legend-item"><span class="swatch" style="background:${c}"></span>${l}</span>`).join("");
   if (agg === "both") {
     legHtml += `<span class="legend-item" style="margin-left:8px"><span class="swatch" style="background:#475569"></span>実線: 下限(ND=0)</span>`
@@ -2038,7 +2070,7 @@ function renderPlantWorkers() {
   const mode = $("plWorkMode").value;
   if (mode === "workers") {
     const pts = (ACC.workers||[]).map(r => ({x:Date.parse(r[0]+"-15"), y:r[1], tip:`${r[0]}: ${fmtInt(r[1])} 人/日`}));
-    drawTimeScatter("plWorkChart", [{name:"作業員数", color:"#0f294a", connect:true, radius:2.4, points:pts}], {log:false});
+    drawTimeScatter("plWorkChart", [{name:"作業員数", color:"#0f294a", connect:true, radius:2.4, points:pts}], {log:false, title:"平日1日あたりの平均作業員数の推移（人/日）"});
     $("plWorkLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#0f294a"></span>平日1日あたり平均作業員数（人/日）</span>`;
     $("plWorkSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">廃炉・汚染水・処理水対策チーム「廃炉・汚染水・処理水対策の概要」</a>（PDF図6グラフから自動読取・自己較正済）`;
   } else if (mode === "exp_avg" || mode === "exp_max") {
@@ -2048,7 +2080,7 @@ function renderPlantWorkers() {
     drawYearlyCompare("plWorkChart", yrs, [
       {name:"東電社員", color:"#1d6fd6", values: ex.map(r => r[iT])},
       {name:"協力企業", color:"#d9483b", values: ex.map(r => r[iC])},
-    ], {bar:true, log:false, yFmt:v=>String(v), tipFmt:v=>fmtNum(v,2)+" mSv"});
+    ], {bar:true, log:false, yFmt:v=>String(v), tipFmt:v=>fmtNum(v,2)+" mSv", title: mode === "exp_avg" ? "作業者 年度別平均被ばく線量の推移（mSv）" : "作業者 年度別最大被ばく線量の推移（mSv）"});
     $("plWorkLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>東電社員</span><span class="legend-item"><span class="swatch" style="background:#d9483b"></span>協力企業</span>`;
     $("plWorkSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/data/exposure/index-j.html" target="_blank" rel="noopener">東京電力「福島第一原子力発電所作業者の被ばく線量の評価状況」月次PDF（表3 年度累積線量）</a>`;
   } else if (mode === "nucia_yr") {
@@ -2066,7 +2098,7 @@ function renderPlantWorkers() {
       {name: "T:トラブル(法令報告)", color: "#dc2626", values: yrs.map(y => byYr.get(y).T)},
       {name: "M:保全品質情報", color: "#d97706", values: yrs.map(y => byYr.get(y).M)},
       {name: "S:その他情報", color: "#2563eb", values: yrs.map(y => byYr.get(y).S)},
-    ], {bar: true, log: false, yFmt: v => String(v), tipFmt: v => fmtInt(v) + " 件"});
+    ], {bar: true, log: false, yFmt: v => String(v), tipFmt: v => fmtInt(v) + " 件", title: "NUCIA 福島第一 年別登録件数の推移（件）"});
     $("plWorkLegend").innerHTML = `
       <span class="legend-item"><span class="swatch" style="background:#dc2626"></span>T:トラブル情報（法令報告）</span>
       <span class="legend-item"><span class="swatch" style="background:#d97706"></span>M:保全品質情報</span>
@@ -2078,7 +2110,7 @@ function renderPlantWorkers() {
     drawYearlyCompare("plWorkChart", lbs, [
       {name:"総件数", color:"#475569", values: ft.map(r => r[1])},
       {name:"G1+G2 / CAQ高+中", color:"#dc2626", values: ft.map(r => (r[2]||0)+(r[3]||0)+(r[6]||0)+(r[7]||0))},
-    ], {bar:true, log:false, yFmt:v=>String(v), tipFmt:v=>fmtInt(v)+" 件"});
+    ], {bar:true, log:false, yFmt:v=>String(v), tipFmt:v=>fmtInt(v)+" 件", title:"不適合件数の四半期推移（件）"});
     $("plWorkLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#475569"></span>四半期総件数（旧G区分＋新CAQ区分統合）</span><span class="legend-item"><span class="swatch" style="background:#dc2626"></span>上位区分（G1+G2 / CAQ高+中）</span>`;
     $("plWorkSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/data/deviation/index-j.html" target="_blank" rel="noopener">東京電力「不適合の発生・処理状況」四半期公表PDF</a>`;
   }
