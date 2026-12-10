@@ -1,0 +1,12 @@
+# ローカル専用設定・Excel原本・バックアップ・出力フォルダ・巨大一時キャッシュを除外
+config.json
+backup/
+out_fix_master/
+cache/
+output/
+docs/index.html
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db

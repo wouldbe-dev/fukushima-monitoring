@@ -1,0 +1,81 @@
+name: Update & Deploy Fukushima Dashboard (GitHub Pages)
+
+on:
+  schedule:
+    # 毎週 火曜・金曜 07:00 JST (= 月曜・木曜 22:00 UTC) に自動更新
+    - cron: '0 22 * * 1,4'
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '*.py'
+      - 'data/**'
+      - 'docs/robots.txt'
+      - '.github/workflows/publish_dashboard.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore TEPCO/NUCIA download cache
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: fukushima-cache-v1-${{ github.run_id }}
+          restore-keys: |
+            fukushima-cache-v1-
+
+      - name: 1/6 Fetch seaside CSVs & drainage data
+        run: python fetch_seaside.py
+
+      - name: 2/6 Fetch RO H-3, ALPS ratio, PCV/injection, and MP dose
+        run: python fetch_plant_ext.py
+
+      - name: 3/6 Fetch NUCIA Fukushima Daiichi troubles & details
+        run: python fetch_nucia.py
+
+      - name: 4/6 Update accident baseline (workers OCR, mail, discharge, rain)
+        run: python update_accident_cloud.py
+
+      - name: 5/6 Fetch latest fish & seaweed PDFs
+        run: python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)"
+
+      - name: 6/6 Build integrated dashboard HTML (with noindex & robots.txt)
+        run: |
+          python build_integrated_dashboard.py --out docs/index.html
+          test -f docs/index.html
+          test -f docs/robots.txt
+          grep -q 'noindex, nofollow' docs/index.html
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
