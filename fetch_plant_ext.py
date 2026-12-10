@@ -1141,8 +1141,8 @@ ALPS_NUC_LIMITS = {
 def _parse_mc_pdf(pdf_path: Path) -> tuple[float | None, dict[str, tuple[float | None, float | None]]]:
     """東電 ALPS処理水 測定・確認用タンク水 排水前分析結果PDF (p1) から告示濃度比総和と29核種濃度を抽出"""
     doc = pymupdf.open(pdf_path)
-    txt = doc[0].get_text()
-    m_rs = re.search(r"告示濃度比総和\s*\n?\s*([\d.]+)", txt)
+    txt = unicodedata.normalize("NFKC", doc[0].get_text())
+    m_rs = re.search(r"告示濃度比総和\s*\n?\s*([\d.]+)", txt) or re.search(r"([\d.]+)\s*\(1未満を確認\)", txt)
     ratio_sum = float(m_rs.group(1)) if m_rs else None
 
     lines = [l.strip() for l in txt.splitlines() if l.strip()]

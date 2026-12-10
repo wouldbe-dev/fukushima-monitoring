@@ -1611,7 +1611,7 @@ function renderPlantAlpsNuclides() {
       title: `ALPS処理水 海洋放出 回次別 告示濃度比総和（第1〜${batches.length}回・規制基準<1）`,
     });
     $("plAlpsNucLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>トリチウム以外の測定・評価対象29核種 告示濃度比総和（規制基準: 1未満）</span>`;
-    $("plAlpsNucNote").textContent = `※ 全${batches.length}回すべて規制基準（1未満）を満足（範囲: ${valid.length ? Math.min(...valid).toFixed(2) : "-"}〜${maxR != null ? maxR.toFixed(2) : "-"}）。第18〜23回（2026年夏）にI-129・Tc-99寄与で一時0.5〜0.6台へ上昇後、第25回は0.14。`;
+    $("plAlpsNucNote").textContent = `※ 全${batches.length}回すべて規制基準（1未満）を満足（範囲: ${valid.length ? Math.min(...valid).toFixed(3).replace(/0+$/,"").replace(/\.$/,"") : "-"}〜${maxR != null ? maxR.toFixed(2) : "-"}、最新第${batches[batches.length-1].batch}回は${lastR != null ? lastR.toFixed(2) : "-"}）。`;
   } else {
     let vals = [], unit = "", tipFmt = v => String(v), yFmtFn = fmtAxisJp, chartTitle = "", isBar = true;
     if (metric === "bq") {
