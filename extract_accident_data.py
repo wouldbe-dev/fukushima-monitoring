@@ -213,20 +213,30 @@ def extract_accident_workbook(wb_path: Path | None) -> dict:
                     by_ym[d[:7]] += mm
             out["rain_m"] = [[ym, round(by_ym[ym], 1)] for ym in sorted(by_ym)]
 
-        # 5. 放出状況２（1〜4号機追加的放出量 億Bq/時）
+        # 5. 放出状況２（1〜4号機追加的放出量 Bq/時 — I〜L列の厳密値、無ければE〜H列×1e8）
         if "放出状況２" in wb.sheetnames:
             ws = wb["放出状況２"]
-            yr = None
+            yr = 2011
             for r in range(14, ws.max_row + 1):
                 a, b = ws.cell(r, 1).value, ws.cell(r, 2).value
                 if isinstance(a, (int, float)) and 2010 <= a <= 2100:
                     yr = int(a)
                 m = re.match(r"^(\d{1,2})月$", nfkc(b))
                 if m and yr:
-                    u1, u2, u3, u4 = (_num(ws.cell(r, c).value, 5) for c in (5, 6, 7, 8))
-                    if any(x is not None for x in (u1, u2, u3, u4)):
-                        tot = round(sum(x or 0.0 for x in (u1, u2, u3, u4)), 5)
-                        out["air"].append([f"{yr}-{int(m.group(1)):02d}", u1, u2, u3, u4, tot])
+                    vals_bq = []
+                    for ci, ce in ((9, 5), (10, 6), (11, 7), (12, 8)):
+                        vi = ws.cell(r, ci).value
+                        ve = ws.cell(r, ce).value
+                        if isinstance(vi, (int, float)) and (vi > 0 or isinstance(ve, (int, float))):
+                            vals_bq.append(round(float(vi), 1))
+                        elif isinstance(ve, (int, float)):
+                            vals_bq.append(round(float(ve) * 1e8, 1))
+                        else:
+                            vals_bq.append(None)
+                    if any(x is not None and x > 0 for x in vals_bq):
+                        vm = ws.cell(r, 13).value
+                        tot_bq = round(float(vm), 1) if isinstance(vm, (int, float)) and vm > 0 else round(sum(x or 0.0 for x in vals_bq), 1)
+                        out["air"].append([f"{yr}-{int(m.group(1)):02d}", vals_bq[0], vals_bq[1], vals_bq[2], vals_bq[3], tot_bq])
 
         # 6. 作業員
         if "作業員" in wb.sheetnames:

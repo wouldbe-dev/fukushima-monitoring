@@ -80,23 +80,35 @@ def build_integrated_html(out_html: Path, accident_wb: str = "", fish_wb: str = 
     fish_wb_path = Path(fish_wb) if fish_wb else Path(cfg.get("fish_workbook", TOOL_DIR / "output" / "20231102_福島港湾魚類.xlsx"))
     acc_wb_path = ead.find_accident_workbook(accident_wb)
 
-    # 1) 魚類・海藻類データ
+    # 1) 魚類・海藻類データ（クラウド上で東電PDF取得がAkamai遮断された場合は data/parsed_fish_all.json から補完）
     pdfs = uf.discover_and_download_pdfs(offline=True)
     fish_data = uf.load_and_parse_all(pdfs)
+    fish_base_p = TOOL_DIR / "data" / "parsed_fish_all.json"
+    if len(fish_data.get("port_out", [])) < 100 and fish_base_p.exists():
+        fb = json.loads(fish_base_p.read_text(encoding="utf-8"))
+        for k in ("port_out", "seaweed", "fish_h3", "fish_sr"):
+            if len(fish_data.get(k, [])) < len(fb.get(k, [])):
+                fish_data[k] = fb[k]
     port_in_rows = load_port_in_from_fish_wb(fish_wb_path, fish_data["port_in"])
 
-    # 2) 海側サンプリングデータ
-    if not fs.OUT_JSON.exists():
+    # 2) 海側サンプリングデータ（cache/ 優先、無ければ data/parsed_seaside.json を使用）
+    seaside_p = fs.OUT_JSON if (fs.OUT_JSON.exists() and fs.OUT_JSON.stat().st_size > 100_000) else (TOOL_DIR / "data" / "parsed_seaside.json")
+    if not seaside_p.exists():
         raise FileNotFoundError(f"海側データキャッシュが見つかりません: {fs.OUT_JSON}（先に fetch_seaside.py を実行してください）")
-    seaside_raw = json.loads(fs.OUT_JSON.read_text(encoding="utf-8"))
+    seaside_raw = json.loads(seaside_p.read_text(encoding="utf-8"))
     stations = ead.attach_biota_to_seaside(seaside_raw, port_in_rows, fish_data)
 
     # 3) 事故データ集 ＋ 拡張データ（RO H-3 / ALPS比率 / PCV・注水量 / MP線量率）＋ NUCIA事案詳細
     accident = ead.extract_accident_workbook(acc_wb_path)
-    ext_p = TOOL_DIR / "cache" / "parsed_plant_ext.json"
-    plant_ext = json.loads(ext_p.read_text(encoding="utf-8")) if ext_p.exists() else {}
-    nucia_p = TOOL_DIR / "cache" / "parsed_nucia.json"
-    nucia_data = json.loads(nucia_p.read_text(encoding="utf-8")) if nucia_p.exists() else {}
+    def _load_ext(cache_name: str):
+        cp = TOOL_DIR / "cache" / cache_name
+        dp = TOOL_DIR / "data" / cache_name
+        c_obj = json.loads(cp.read_text(encoding="utf-8")) if cp.exists() else {}
+        d_obj = json.loads(dp.read_text(encoding="utf-8")) if dp.exists() else {}
+        return (c_obj, cp) if len(json.dumps(c_obj)) >= len(json.dumps(d_obj)) * 0.5 and c_obj else (d_obj, dp)
+
+    plant_ext, ext_p = _load_ext("parsed_plant_ext.json")
+    nucia_data, nucia_p = _load_ext("parsed_nucia.json")
 
     def _mtime(p: Path | None) -> str:
         if p and p.exists():
@@ -690,39 +702,45 @@ tr.trb-selected td { background: #eff6ff !important; }
       </div>
     </div>
 
-    <div class="split-2">
-      <div class="card">
-        <div class="card-head">
-          <h2>1〜4号機 原子炉建屋からの追加的放出量（億Bq/時）</h2>
-          <div class="ctrl-group">
-            <button class="btn" onclick="saveCanvasPng('plAirChart','air_release.png')">PNG保存</button>
-            <button class="btn primary" id="plAirCsvBtn">CSV</button>
-          </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>1〜4号機 原子炉建屋からの大気への放射性物質放出量（Bq/時）</h2>
+        <div class="ctrl-group">
+          <select id="plAirMode">
+            <option value="all">全号機（1〜4号）＋ 合計</option>
+            <option value="total">1〜4号機合計のみ</option>
+            <option value="units">1〜4号機 個別のみ</option>
+          </select>
+          <button class="btn active-toggle" id="plAirScaleBtn" data-log="1">対数軸 (Log)</button>
+          <button class="btn" onclick="saveCanvasPng('plAirChart','air_release.png')">PNG保存</button>
+          <button class="btn primary" id="plAirCsvBtn">CSV</button>
         </div>
-        <div class="chart-wrap" style="height:300px"><canvas id="plAirChart" class="chart-cv"></canvas></div>
-        <div class="legend"><span class="legend-item"><span class="swatch" style="background:#7c3aed"></span>1〜4号機合計（対数軸, 億Bq/時）</span></div>
-        <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">東京電力「福島第一原子力発電所 原子炉建屋からの追加的放出量の評価結果」月次公表資料</a></p>
       </div>
+      <div class="ext-kpi-row" id="plAirKpis"></div>
+      <div class="chart-wrap" style="height:340px"><canvas id="plAirChart" class="chart-cv"></canvas></div>
+      <div class="legend" id="plAirLegend"></div>
+      <p class="note-line" id="plAirNote"></p>
+      <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">東京電力「福島第一原子力発電所 原子炉建屋からの追加的放出量の評価結果」月次公表資料</a></p>
+    </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2>平日1日あたり平均作業員数 ＆ 年度別平均被ばく線量</h2>
-          <div class="ctrl-group">
-            <select id="plWorkMode">
-              <option value="workers">月別 平均作業員数（人/日）</option>
-              <option value="exp_avg">年度別 平均被ばく線量（mSv）</option>
-              <option value="exp_max">年度別 最大被ばく線量（mSv）</option>
-              <option value="futeki">四半期別 不適合件数（旧G区分＋新CAQ区分）</option>
-              <option value="nucia_yr">年別 NUCIA登録件数（T:トラブル / M:保全品質 / S:その他）</option>
-            </select>
-            <button class="btn" onclick="saveCanvasPng('plWorkChart','workers_exposure.png')">PNG保存</button>
-            <button class="btn primary" id="plWorkCsvBtn">CSV</button>
-          </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>平日1日あたり平均作業員数・年度別被ばく線量・不適合・NUCIA年次推移</h2>
+        <div class="ctrl-group">
+          <select id="plWorkMode">
+            <option value="workers">月別 平均作業員数（人/日）</option>
+            <option value="exp_avg">年度別 平均被ばく線量（mSv）</option>
+            <option value="exp_max">年度別 最大被ばく線量（mSv）</option>
+            <option value="futeki">四半期別 不適合件数（旧G区分＋新CAQ区分）</option>
+            <option value="nucia_yr">年別 NUCIA登録件数（T:トラブル / M:保全品質 / S:その他）</option>
+          </select>
+          <button class="btn" onclick="saveCanvasPng('plWorkChart','workers_exposure.png')">PNG保存</button>
+          <button class="btn primary" id="plWorkCsvBtn">CSV</button>
         </div>
-        <div class="chart-wrap" style="height:300px"><canvas id="plWorkChart" class="chart-cv"></canvas></div>
-        <div class="legend" id="plWorkLegend"></div>
-        <p class="src-line" id="plWorkSrc"></p>
       </div>
+      <div class="chart-wrap" style="height:300px"><canvas id="plWorkChart" class="chart-cv"></canvas></div>
+      <div class="legend" id="plWorkLegend"></div>
+      <p class="src-line" id="plWorkSrc"></p>
     </div>
 
     <div class="card">
@@ -1355,16 +1373,78 @@ function renderPlantTab() {
   renderPlantMp();
   renderPlantGw();
   renderPlantDrain();
-
-  // 5. Air release chart
-  const airPts = (ACC.air||[]).filter(r=>r[5]>0).map(r=>({
-    x: Date.parse(r[0]+"-15"), y: r[5],
-    tip: `${r[0]} | 1〜4号機合計: ${r[5]} 億Bq/時\n(1号:${r[1]} / 2号:${r[2]} / 3号:${r[3]} / 4号:${r[4]})`,
-  }));
-  drawTimeScatter("plAirChart", [{name:"合計", color:"#7c3aed", connect:true, radius:2.6, points:airPts}], {log:true, logFloor:0.0001});
-
+  renderPlantAir();
   renderPlantWorkers();
   renderPlantTrouble();
+}
+
+function renderPlantAir() {
+  const rows = ACC.air || [];
+  if (!rows.length) return;
+  const mode = $("plAirMode").value;
+  const useLog = $("plAirScaleBtn").dataset.log === "1";
+
+  const last = rows[rows.length - 1];
+  const lastTot = last[5];
+  const ratioTarget = lastTot ? (lastTot / 1e7 * 100) : 0;
+  $("plAirKpis").innerHTML = `
+    <div class="mini-kpi"><div class="lbl">最新 1〜4号機合計 (${last[0]})</div><div class="val" style="color:#0f172a">${fmtInt(lastTot)} <span style="font-size:0.72rem;color:var(--muted)">Bq/時</span></div></div>
+    <div class="mini-kpi"><div class="lbl">放出管理目標比 (1,000万Bq/時)</div><div class="val" style="color:#15803d">${ratioTarget < 0.01 ? "<0.01" : ratioTarget.toFixed(2)}% <span style="font-size:0.72rem;color:var(--muted)">(約1/${lastTot ? fmtInt(1e7/lastTot) : "-"})</span></div></div>
+    <div class="mini-kpi"><div class="lbl">1号 / 2号 (最新 Bq/時)</div><div class="val" style="font-size:0.9rem">${last[1]!=null?fmtInt(last[1]):"-"} / ${last[2]!=null?fmtInt(last[2]):"-"}</div></div>
+    <div class="mini-kpi"><div class="lbl">3号 / 4号 (最新 Bq/時)</div><div class="val" style="font-size:0.9rem">${last[3]!=null?fmtInt(last[3]):"-"} / ${last[4]!=null?fmtInt(last[4]):"-"}</div></div>`;
+
+  const unitDefs = [
+    {idx: 1, name: "1号機", color: "#2563eb", dashed: true,  radius: 1.8, width: 1.4},
+    {idx: 2, name: "2号機", color: "#dc2626", dashed: false, radius: 2.2, width: 1.5},
+    {idx: 3, name: "3号機", color: "#65a30d", dashed: true,  radius: 2.2, width: 1.5},
+    {idx: 4, name: "4号機", color: "#ea580c", dashed: false, radius: 2.2, width: 1.5},
+  ];
+  const series = [];
+  if (mode === "all" || mode === "units") {
+    for (const u of unitDefs) {
+      const pts = [];
+      for (const r of rows) {
+        const v = r[u.idx];
+        if (v === null || v === undefined || (useLog && v <= 0)) continue;
+        pts.push({x: Date.parse(r[0] + "-15"), y: v, tip: `${r[0]} | ${u.name}: ${fmtInt(v)} Bq/時\n(1〜4号合計: ${fmtInt(r[5])} Bq/時)`});
+      }
+      series.push({name: u.name, color: u.color, connect: true, dashed: u.dashed, radius: u.radius, width: u.width, points: pts});
+    }
+  }
+  if (mode === "all" || mode === "total") {
+    const tPts = rows.filter(r => r[5] != null && (!useLog || r[5] > 0)).map(r => ({
+      x: Date.parse(r[0] + "-15"), y: r[5],
+      tip: `${r[0]} | 1〜4号機合計: ${fmtInt(r[5])} Bq/時\n(1号:${r[1]!=null?fmtInt(r[1]):"-"} / 2号:${r[2]!=null?fmtInt(r[2]):"-"} / 3号:${r[3]!=null?fmtInt(r[3]):"-"} / 4号:${r[4]!=null?fmtInt(r[4]):"-"})`,
+    }));
+    series.push({name: "1〜4号機合計", color: "#0f172a", connect: true, radius: 1.8, width: 2.6, points: tPts});
+  }
+  const refLines = [{y: 1e7, label: "放出管理目標 (1,000万 Bq/時 = 10⁷)", color: "#e11d48", dash: [], width: 2.0}];
+  const SUP = {"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+  const airYFmt = v => {
+    if (useLog) {
+      if (v === 1) return "1";
+      const e = Math.round(Math.log10(v));
+      if (e >= 1 && e <= 9 && Math.abs(Math.pow(10, e) - v) < v * 1e-6) return "10" + SUP[String(e)];
+    }
+    if (v >= 1e8) return (v / 1e8).toFixed(v % 1e8 === 0 ? 0 : 1) + "億";
+    if (v >= 1e4) return (v / 1e4).toLocaleString("ja-JP") + "万";
+    return v >= 1000 ? v.toLocaleString("ja-JP") : String(v);
+  };
+  drawTimeScatter("plAirChart", series, {log: useLog, logMin: 1, logMax: 1e8, refLines, yFmt: airYFmt});
+
+  let legHtml = "";
+  if (mode === "all" || mode === "units") {
+    legHtml += `<span class="legend-item"><span class="swatch dashed" style="border-top-color:#2563eb"></span>1号機</span>`
+             + `<span class="legend-item"><span class="swatch" style="background:#dc2626"></span>2号機</span>`
+             + `<span class="legend-item"><span class="swatch dashed" style="border-top-color:#65a30d"></span>3号機</span>`
+             + `<span class="legend-item"><span class="swatch" style="background:#ea580c"></span>4号機</span>`;
+  }
+  if (mode === "all" || mode === "total") {
+    legHtml += `<span class="legend-item"><span class="swatch" style="background:#0f172a;height:4px"></span><b>1〜4号機合計</b></span>`;
+  }
+  legHtml += `<span class="legend-item"><span class="swatch" style="background:#e11d48;height:3px"></span>放出管理目標 (1,000万 Bq/時)</span>`;
+  $("plAirLegend").innerHTML = legHtml;
+  $("plAirNote").textContent = `※ 2011年10月〜${last[0]}（計${rows.length}ヶ月、単位: Bq/時）。2015年3月以降は管理目標（1,000万 Bq/時）を大幅に下回る水準（直近約1万 Bq/時＝目標の約1/1,000）で推移。`;
 }
 
 function renderPlantDischarge() {
@@ -1712,7 +1792,7 @@ function renderPlantWorkers() {
     const pts = (ACC.workers||[]).map(r => ({x:Date.parse(r[0]+"-15"), y:r[1], tip:`${r[0]}: ${fmtInt(r[1])} 人/日`}));
     drawTimeScatter("plWorkChart", [{name:"作業員数", color:"#0f294a", connect:true, radius:2.4, points:pts}], {log:false});
     $("plWorkLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:#0f294a"></span>平日1日あたり平均作業員数（人/日）</span>`;
-    $("plWorkSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">廃炉・汚染水・処理水対策チーム「廃炉・汚染水・処理水対策の概要」</a>（画像グラフから手入力）`;
+    $("plWorkSrc").innerHTML = `出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">廃炉・汚染水・処理水対策チーム「廃炉・汚染水・処理水対策の概要」</a>（PDF図6グラフから自動読取・自己較正済）`;
   } else if (mode === "exp_avg" || mode === "exp_max") {
     const ex = ACC.exposure || [];
     const yrs = ex.map(r => r[0]);
@@ -2000,9 +2080,17 @@ $("plDrainCsvBtn").onclick = () => {
   }
   downloadCsv(`fukushima_drainage_${nuc}.csv`, ["年月","排水路","核種","測定日数","検出日数","検出率(%)","下限平均ND=0(Bq/L)","上限平均ND=DL(Bq/L)","月最大値(Bq/L)"], outRows);
 };
+$("plAirMode").addEventListener("change", renderPlantAir);
+$("plAirScaleBtn").onclick = e => {
+  const b = e.currentTarget;
+  b.dataset.log = b.dataset.log === "1" ? "0" : "1";
+  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸";
+  b.classList.toggle("active-toggle", b.dataset.log === "1");
+  renderPlantAir();
+};
 $("plAirCsvBtn").onclick = () => downloadCsv(
-  "fukushima_air_release.csv",
-  ["年月","1号機(億Bq/時)","2号機(億Bq/時)","3号機(億Bq/時)","4号機(億Bq/時)","1〜4号機合計(億Bq/時)"],
+  "fukushima_air_release_bq_per_h.csv",
+  ["年月","1号機(Bq/時)","2号機(Bq/時)","3号機(Bq/時)","4号機(Bq/時)","1〜4号機合計(Bq/時)"],
   ACC.air || []
 );
 $("plWorkCsvBtn").onclick = () => {
@@ -2166,7 +2254,7 @@ function renderSourcesTab() {
       fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"排水路・建屋流入量の降雨影響比較用"},
     {cat:"大気・安全・労働", name:"1〜4号機 原子炉建屋 追加的放出量", src:"東京電力 月次「追加的放出量の評価結果」", url:"https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html",
       method:"自動PDF→マスターExcel", span:spanOf((ACC.air||[]).map(r=>r[0])), cnt:`${fmtInt((ACC.air||[]).length)} ヶ月`,
-      fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"月次公表（1〜4号機合計 億Bq/時）"},
+      fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"月次公表（1〜4号機個別＋合計 Bq/時・2011/10〜）"},
     {cat:"大気・安全・労働", name:"平日1日あたり平均作業員数", src:"廃炉対策チーム「対策の概要」PDF図6グラフ", url:"https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html",
       method:"自動PDF画像読取(自己較正二重照合)", span:spanOf((ACC.workers||[]).map(r=>r[0])), cnt:`${fmtInt((ACC.workers||[]).length)} ヶ月`,
       fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"既知23ヶ月で毎回自動較正＋Y座標二重照合(照合失敗時は安全フォールバック)"},
@@ -2188,7 +2276,7 @@ function renderSourcesTab() {
     <div class="kpi out"><div class="kpi-label">管理データ系統数</div><div class="kpi-val">${rows.length} <span style="font-size:0.8rem">系統</span></div><div class="kpi-sub">すべて東電・NUCIA・気象庁の公式一次資料</div></div>
     <div class="kpi sw"><div class="kpi-label">自動取得・最新化</div><div class="kpi-val" style="color:#166534">${nAuto} <span style="font-size:0.8rem">系統</span></div><div class="kpi-sub">CSV / PDF / HTML 差分キャッシュ対応</div></div>
     <div class="kpi h3"><div class="kpi-label">定期更新（四半期・年度）</div><div class="kpi-val">${nPer} <span style="font-size:0.8rem">系統</span></div><div class="kpi-sub">ALPS 5区分・被ばく・不適合</div></div>
-    <div class="kpi in"><div class="kpi-label">要手動確認</div><div class="kpi-val" style="color:#b45309">${nMan} <span style="font-size:0.8rem">系統</span></div><div class="kpi-sub">作業員数（PDF画像グラフのため手入力）</div></div>
+    <div class="kpi in"><div class="kpi-label">要手動確認</div><div class="kpi-val" style="color:${nMan ? "#b45309" : "#166534"}">${nMan} <span style="font-size:0.8rem">系統</span></div><div class="kpi-sub">${nMan ? "手動更新対象の系統あり" : "手動対応不要（全系統自動・定期取得）"}</div></div>
     <div class="kpi sr"><div class="kpi-label">HTML生成日時</div><div class="kpi-val" style="font-size:1.1rem">${esc(DATA.generated_at)}</div><div class="kpi-sub">完全オフライン単一HTML出力</div></div>`;
 
   $("srcStatusTable").innerHTML = `<thead><tr><th>区分</th><th>データ項目</th><th>公式出典（外部リンク）</th><th>取得方式</th><th>収録期間</th><th>収録件数</th><th>最終取得/更新</th><th>状況</th><th>特記事項・制約</th></tr></thead><tbody>` +

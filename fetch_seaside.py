@@ -595,6 +595,16 @@ def main():
     cur_drain_csvs = fetch_current_drain_csvs(offline=args.offline)
     print(f"    解析対象CSV: {len(files)} 件（＋当年度排水路 {len(cur_drain_csvs)} 件）")
 
+    # 海外クラウドIP等で東電CSV取得が遮断された場合（0〜数件）は、既存の完全ベースラインを破壊しない
+    if len(files) < 10:
+        for cand in (OUT_JSON, TOOL_DIR / "data" / "parsed_seaside.json"):
+            if cand.exists() and cand.stat().st_size > 100_000:
+                if cand != OUT_JSON:
+                    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                    OUT_JSON.write_bytes(cand.read_bytes())
+                print(f"3/3 東電CSV取得数が少ないため既存ベースラインを保持: {cand.name}")
+                return
+
     # CSVファイル数・総バイト数・排水路キャッシュ（CSV＋当年度CSV＋PDF）・2tb過去キャッシュが変化していなければ再解析をスキップ
     drain_sig = sum(p.stat().st_size for p in CACHE_DIR.glob("*daily_analysis*.csv"))
     drain_cur_sig = sum(p.stat().st_size for p in cur_drain_csvs if p.exists())

@@ -809,12 +809,33 @@ def main():
     EXT_DIR.mkdir(parents=True, exist_ok=True)
     s = make_session()
 
+    # 既存キャッシュまたは data/ ベースラインをロードし、ネットワーク遮断(Akamai 403等)時に空データで上書きしない
+    prev = {}
+    for cand in (OUT_JSON, TOOL_DIR / "data" / "parsed_plant_ext.json"):
+        if cand.exists():
+            try:
+                prev = json.loads(cand.read_text(encoding="utf-8"))
+                if prev:
+                    break
+            except Exception:
+                pass
+
+    ro_new = fetch_ro_h3(s, offline=args.offline)
+    al_new = fetch_alps_ratio(s, offline=args.offline)
+    pp_new = fetch_plant_params(s, offline=args.offline)
+    mp_new = fetch_mp_dose(s, offline=args.offline)
+
+    ro_fin = ro_new if len(ro_new.get("dates") or []) >= max(10, len(prev.get("ro_h3", {}).get("dates") or []) // 2) else prev.get("ro_h3", ro_new)
+    al_fin = al_new if (al_new.get("bands") and len(al_new["bands"]) >= 5) else prev.get("alps_ratio", al_new)
+    pp_fin = pp_new if len(pp_new.get("weeks") or []) >= max(50, len(prev.get("plant_params", {}).get("weeks") or []) // 2) else prev.get("plant_params", pp_new)
+    mp_fin = mp_new if len(mp_new.get("dates") or []) >= max(50, len(prev.get("mp_dose", {}).get("dates") or []) // 2) else prev.get("mp_dose", mp_new)
+
     payload = {
         "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
-        "ro_h3": fetch_ro_h3(s, offline=args.offline),
-        "alps_ratio": fetch_alps_ratio(s, offline=args.offline),
-        "plant_params": fetch_plant_params(s, offline=args.offline),
-        "mp_dose": fetch_mp_dose(s, offline=args.offline),
+        "ro_h3": ro_fin,
+        "alps_ratio": al_fin,
+        "plant_params": pp_fin,
+        "mp_dose": mp_fin,
     }
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     print(f"完了: {OUT_JSON} ({OUT_JSON.stat().st_size / 1024:.0f} KB)")

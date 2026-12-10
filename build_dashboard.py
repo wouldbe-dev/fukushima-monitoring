@@ -861,7 +861,7 @@ function drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, 
 function drawTimeScatter(canvasId, seriesList, opts={}) {
   const cv = $(canvasId);
   const {ctx, w, h} = setupCanvas(cv);
-  const pad = {l: 66, r: 22, t: 18, b: 36};
+  const pad = {l: opts.padL || 66, r: 22, t: 18, b: 36};
   const plotW = w - pad.l - pad.r;
   const plotH = h - pad.t - pad.b;
 
@@ -925,7 +925,7 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     const d = new Date(ts);
     return (y1 - y0) >= 2 ? `${d.getFullYear()}年` : `${d.getFullYear()}/${d.getMonth()+1}`;
   };
-  const yFmt = v => v >= 1000 ? v.toLocaleString("ja-JP") : v >= 1 ? String(v) : v.toPrecision(1);
+  const yFmt = opts.yFmt || (v => v >= 1000 ? v.toLocaleString("ja-JP") : v >= 1 ? String(v) : v.toPrecision(1));
 
   drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, xFmt);
 

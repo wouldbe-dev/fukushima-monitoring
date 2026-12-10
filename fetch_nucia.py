@@ -219,13 +219,16 @@ def main():
     args = ap.parse_args()
 
     existing = {}
-    if OUT_JSON.exists():
-        try:
-            old = json.loads(OUT_JSON.read_text(encoding="utf-8"))
-            for rec in old.get("records", []):
-                existing[rec["id"]] = rec
-        except Exception:
-            existing = {}
+    for cand in (OUT_JSON, TOOL_DIR / "data" / "parsed_nucia.json"):
+        if cand.exists():
+            try:
+                old = json.loads(cand.read_text(encoding="utf-8"))
+                for rec in old.get("records", []):
+                    existing[rec["id"]] = rec
+                if existing:
+                    break
+            except Exception:
+                existing = {}
 
     if args.offline:
         print(f"NUCIA オフラインモード: キャッシュ {len(existing)} 件を使用 ({OUT_JSON})")
@@ -233,7 +236,16 @@ def main():
 
     print(f"NUCIA 福島第一（全号機＋共通）一覧を取得中（{args.since}以降）...")
     s = make_session()
-    items = fetch_list_f1(s, cutoff_iso=args.since)
+    try:
+        items = fetch_list_f1(s, cutoff_iso=args.since)
+    except Exception as e:
+        print(f"  一覧取得失敗 ({e}): 既存キャッシュ {len(existing)} 件を保持します")
+        items = []
+    if not items and existing:
+        if not OUT_JSON.exists() and (TOOL_DIR / "data" / "parsed_nucia.json").exists():
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            OUT_JSON.write_bytes((TOOL_DIR / "data" / "parsed_nucia.json").read_bytes())
+        return
     print(f"  一覧取得完了: {len(items)} 件")
 
     to_fetch = []

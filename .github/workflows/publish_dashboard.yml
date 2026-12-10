@@ -45,31 +45,32 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cache
-          key: fukushima-cache-v1-${{ github.run_id }}
+          key: fukushima-cache-v2-${{ github.run_id }}
           restore-keys: |
-            fukushima-cache-v1-
+            fukushima-cache-v2-
 
-      - name: 1/6 Fetch seaside CSVs & drainage data
-        run: python fetch_seaside.py
+      - name: 1/6 Fetch seaside CSVs (falls back to data/ baseline if Akamai-blocked)
+        run: python fetch_seaside.py || true
 
-      - name: 2/6 Fetch RO H-3, ALPS ratio, PCV/injection, and MP dose
-        run: python fetch_plant_ext.py
+      - name: 2/6 Fetch RO H-3, ALPS ratio, PCV/injection, MP dose (falls back to data/ if blocked)
+        run: python fetch_plant_ext.py || true
 
       - name: 3/6 Fetch NUCIA Fukushima Daiichi troubles & details
-        run: python fetch_nucia.py
+        run: python fetch_nucia.py || true
 
       - name: 4/6 Update accident baseline (workers OCR, mail, discharge, rain)
-        run: python update_accident_cloud.py
+        run: python update_accident_cloud.py || true
 
-      - name: 5/6 Fetch latest fish & seaweed PDFs
-        run: python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)"
+      - name: 5/6 Fetch latest fish & seaweed PDFs (falls back to data/ if blocked)
+        run: python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)" || true
 
-      - name: 6/6 Build integrated dashboard HTML (with noindex & robots.txt)
+      - name: 6/6 Build integrated dashboard HTML & verify completeness
         run: |
           python build_integrated_dashboard.py --out docs/index.html
           test -f docs/index.html
           test -f docs/robots.txt
           grep -q 'noindex, nofollow' docs/index.html
+          python -c "import json,re; h=open('docs/index.html',encoding='utf-8').read(); d=json.loads(re.search(r'const DATA = (\{.*?\});\n',h).group(1).replace('<\\/','</')); assert len(d['port_out']['rows'])>=14000, 'port_out missing'; assert len(d['seaside'])>=85, 'seaside missing'; assert len(d['plant_ext']['ro_h3']['dates'])>=350, 'ro_h3 missing'; assert len(d['plant_ext']['plant_params']['weeks'])>=700, 'plant missing'; assert len(d['nucia']['records'])>=500, 'nucia missing'; print('DEPLOY VERIFIED OK:', len(d['seaside']), 'stations,', len(d['port_out']['rows']), 'port_out,', len(d['plant_ext']['ro_h3']['dates']), 'ro_h3')"
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
