@@ -572,7 +572,8 @@ tr.trb-selected td { background: #eff6ff !important; }
               <option value="bldg_all">建屋内滞留水 内訳（1〜4号機・PMB・HTI m³）</option>
               <option value="bldg_lv">建屋水位推移（2・3号機・PMB・HTI T.P.+mm）</option>
               <option value="brine">濃縮塩水 貯蔵量推移（2011〜2015年履歴）</option>
-              <option value="proc">水処理稼働量（原子炉注水 日量・ALPS 週処理量）</option>
+              <option value="inj_day">原子炉注水量 推移（日量 m³/日）</option>
+              <option value="alps_wk">ALPS等処理水 週間増減量（m³/週）</option>
             </select>
             <button class="btn" onclick="saveCanvasPng('plWaterDetChart','weekly_water_detail.png')">PNG保存</button>
             <button class="btn primary" id="plWaterDetCsvBtn">CSV</button>
@@ -1573,30 +1574,34 @@ function renderPlantWaterDetail() {
   } else if (mode === "bldg_lv") {
     const ldefs = [
       ["2号機建屋水位", "#dc2626", 11],
-      ["3号機建屋水位", "#16a34a", 12],
+      ["3号機建屋水位", "#2563eb", 12],
       ["プロセス主建屋(PMB)水位", "#7c3aed", 13],
-      ["高温焼却炉建屋(HTI)水位", "#0d9488", 14],
+      ["高温焼却炉建屋(HTI)水位", "#ea580c", 14],
     ];
     series = ldefs.map(([nm, col, idx]) => ({
-      name: nm, color: col, connect: true, radius: 1.4,
-      points: wd.filter(r => r[idx] != null).map(r => ({x: Date.parse(r[0]), y: r[idx], tip: `${r[0]} | ${nm}: T.P.+${fmtInt(r[idx])} mm`})),
+      name: nm, color: col, connect: true, radius: 1.5, maxGapDays: 90,
+      points: wd.filter(r => r[idx] != null).map(r => ({x: Date.parse(r[0]), y: r[idx], tip: `${r[0]} | ${nm}: T.P.${r[idx] >= 0 ? "+" : ""}${fmtInt(r[idx])} mm`})),
     }));
-    legHtml = ldefs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}（T.P.+mm）</span>`).join("");
-    note = `※ 2015年11月以降の建屋滞留水の水位推移（東京湾平均海面基準 T.P.+mm）。サブドレン稼働・止水対策により大幅低下。`;
+    legHtml = ldefs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}（T.P. mm）</span>`).join("");
+    note = `※ 2015年11月以降の建屋滞留水の水位推移（東京湾平均海面基準 T.P. mm、マイナスは海面下）。未公表・欠測区間は線で結ばず表示。`;
   } else if (mode === "brine") {
     series = [
       {name: "濃縮塩水", color: "#7c3aed", connect: true, radius: 1.5, points: wd.filter(r => r[3] != null).map(r => ({x: Date.parse(r[0]), y: r[3], tip: `${r[0]} | 濃縮塩水: ${fmtInt(r[3])} m³`}))},
     ];
     legHtml = `<span class="legend-item"><span class="swatch" style="background:#7c3aed"></span>濃縮塩水 貯蔵量（m³）</span>`;
     note = `※ 震災直後に発生した高濃度濃縮塩水は最大約37万m³に達したが、ALPS・モバイルRO等による処理を進め2015年5月に全量処理完了（以降 0 m³）。`;
+  } else if (mode === "inj_day") {
+    series = [
+      {name: "原子炉注水量(m³/日)", color: "#ea580c", connect: true, radius: 1.5, width: 2.0, points: wd.filter(r => r[9] != null).map(r => ({x: Date.parse(r[0]), y: r[9], tip: `${r[0]} | 1〜3号機合計注水量: ${fmtNum(r[9], 1)} m³/日`}))},
+    ];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#ea580c"></span>1〜3号機 合計原子炉注水量（m³/日）</span>`;
+    note = `※ 週次「たまり水」公表値。2011〜2012年の最大約750 m³/日から崩壊熱低下に伴い段階的に削減され、最新 ${lastDate} は ${fmtNum(lastWd[9], 1)} m³/日。`;
   } else {
     series = [
-      {name: "ALPS週間処理量(m³/週)", color: "#1d6fd6", connect: true, radius: 1.4, points: wd.filter(r => r[10] != null).map(r => ({x: Date.parse(r[0]), y: r[10], tip: `${r[0]} | ALPS等週間処理量: ${fmtInt(r[10])} m³/週`}))},
-      {name: "原子炉注水量(m³/日)", color: "#ea580c", connect: true, radius: 1.4, points: wd.filter(r => r[9] != null).map(r => ({x: Date.parse(r[0]), y: r[9], tip: `${r[0]} | 1〜3号機合計注水量: ${fmtNum(r[9], 1)} m³/日`}))},
+      {name: "ALPS等処理水 週間増減量(m³/週)", color: "#1d6fd6", connect: true, radius: 1.5, width: 1.8, maxGapDays: 45, points: wd.filter(r => r[10] != null).map(r => ({x: Date.parse(r[0]), y: r[10], tip: `${r[0]} | ALPS等処理水 週間増減: ${r[10] >= 0 ? "+" : ""}${fmtInt(r[10])} m³/週`}))},
     ];
-    legHtml = `<span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>ALPS等 週間処理量（m³/週）</span>`
-            + `<span class="legend-item"><span class="swatch" style="background:#ea580c"></span>原子炉注水量 日量（m³/日）</span>`;
-    note = `※ 週次「たまり水」公表値。最新 ${lastDate}: 原子炉注水量 ${fmtNum(lastWd[9], 1)} m³/日、ALPS等週間処理量 ${fmtInt(lastWd[10])} m³/週。`;
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>ALPS等処理水 週間増減量（m³/週、マイナスは海洋放出等による減少）</span>`;
+    note = `※ 週次「たまり水」貯蔵量の前週差（2024/7の訂正PDF異常スパイク除外済）。2023年8月の海洋放出開始後は放出期間中にマイナス（純減）となる。`;
   }
   drawTimeScatter("plWaterDetChart", series, {log: false, refLines});
   $("plWaterDetLegend").innerHTML = legHtml;
@@ -1676,8 +1681,8 @@ function renderPlantWaste() {
       ["使用済ベッセル・HIC計", "#0f172a", 9, 2.3],
       ["ALPS保管容器 (HIC)", "#d97706", 4, 1.8],
       ["キュリオン使用済ベッセル", "#2563eb", 2, 1.6],
-      ["サリー使用済ベッセル", "#0d9488", 3, 1.6],
-      ["ALPS使用済ベッセル", "#7c3aed", 6, 1.6],
+      ["サリー使用済ベッセル", "#16a34a", 3, 1.6],
+      ["ALPS使用済ベッセル", "#9333ea", 6, 1.6],
     ];
     series = defs.map(([nm, col, idx, wth]) => ({
       name: nm, color: col, connect: true, radius: 1.3, width: wth,

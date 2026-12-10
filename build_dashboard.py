@@ -1085,11 +1085,12 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     return;
   }
 
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, minAllY = Infinity, maxY = -Infinity;
   for (const p of allPts) {
     if (p.x < minX) minX = p.x;
     if (p.x > maxX) maxX = p.x;
     if (p.y > 0 && p.y < minY) minY = p.y;
+    if (p.y < minAllY) minAllY = p.y;
     if (p.y > maxY) maxY = p.y;
   }
   if (opts.refY && opts.refY > maxY) maxY = opts.refY;
@@ -1106,7 +1107,9 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     yTicks = [];
     for (let e = loExp; e <= hiExp; e++) yTicks.push(Math.pow(10, e));
   } else {
-    linNt = niceLinearTicks(0, Math.max(0.01, maxY * 1.08), 6);
+    const loVal = minAllY < 0 ? minAllY * 1.08 : 0;
+    const hiVal = maxY > 0 ? maxY * 1.08 : (minAllY < 0 ? 0 : 0.01);
+    linNt = niceLinearTicks(loVal, Math.max(loVal + 0.01, hiVal), 6);
     yTicks = linNt.ticks;
   }
   const yFmt = opts.yFmt || fmtAxisJp;
@@ -1149,6 +1152,19 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
   };
 
   drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, xFmt);
+
+  // 負の値を含む線形グラフでは Y=0 に見やすい基準線を引く
+  if (!useLog && linNt && linNt.lo < 0 && linNt.hi > 0) {
+    const zy = yMap(0);
+    ctx.save();
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, zy);
+    ctx.lineTo(pad.l + plotW, zy);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // ALPS vertical reference line (2023-08-24) — H-3グラフのみ明示指定で表示
   if (opts.showAlps === true && ALPS_TS >= minX && ALPS_TS <= maxX) {
@@ -1203,10 +1219,18 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
       ctx.globalAlpha = s.dashed ? 0.78 : 0.8;
       ctx.beginPath();
       let started = false;
+      let prevX = null;
+      const gapMs = s.maxGapDays ? s.maxGapDays * 86400000 : 0;
       for (const p of s.points) {
-        if (p.hollow && !s.dashed) { started = false; continue; }
+        if (p.hollow && !s.dashed) { started = false; prevX = null; continue; }
         const px = xMap(p.x), py = yMap(p.y);
-        if (!started) { ctx.moveTo(px, py); started = true; } else { ctx.lineTo(px, py); }
+        if (!started || (gapMs && prevX !== null && (p.x - prevX) > gapMs)) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+        prevX = p.x;
       }
       ctx.stroke();
       ctx.restore();

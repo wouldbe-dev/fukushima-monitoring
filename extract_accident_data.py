@@ -173,6 +173,15 @@ def extract_accident_workbook(wb_path: Path | None) -> dict:
                 inj_day = _num(ws[f"BF{r}"].value, 1)
                 alps_wk = _num(ws[f"BQ{r}"].value, 0)
                 lv2, lv3, lv_pmb, lv_hti = (_num(ws[f"{c}{r}"].value, 0) for c in ("AW", "AX", "AZ", "BA"))
+                # 既知の訂正PDF破損行(2024-07-11等)や数式異常スパイクを除外
+                if cap_ro is not None and cap_ro < 1000:
+                    cap_ro = None
+                if cap_sr is not None and cap_sr < 1000:
+                    cap_sr = None
+                if inj_day is not None and (inj_day <= 0 or inj_day > 2000):
+                    inj_day = None
+                if alps_wk is not None and abs(alps_wk) > 30000:
+                    alps_wk = None
                 if any(x is not None for x in (ro_f, conc_w, conc_b, pmb, hti, inj_day, alps_wk, lv2, lv_pmb)):
                     out["water_detail"].append([
                         d, ro_f, conc_w, conc_b, pmb, hti, cap_ro, cap_conc, cap_sr,
@@ -193,6 +202,14 @@ def extract_accident_workbook(wb_path: Path | None) -> dict:
                     out["sec_waste"].append([
                         d, sludge, v_kur, v_sar, v_hic, v_col, v_ves, v_mob, v_flt, v_tot,
                     ])
+
+            # 累計本数系列の単発0落ち誤記(例: 2019-11-07 キュリオン=0)を前後比較で安全に除外
+            sw_rows = out["sec_waste"]
+            for ci in (1, 2, 3, 4, 6, 9):
+                for i in range(1, len(sw_rows) - 1):
+                    cur_v, prev_v, next_v = sw_rows[i][ci], sw_rows[i - 1][ci], sw_rows[i + 1][ci]
+                    if cur_v == 0 and (prev_v or 0) > 50 and (next_v or 0) > 50:
+                        sw_rows[i][ci] = None
 
         # 2. 処理水放出量
         if "処理水放出量" in wb.sheetnames:
