@@ -564,6 +564,53 @@ tr.trb-selected td { background: #eff6ff !important; }
     <div class="split-2">
       <div class="card">
         <div class="card-head">
+          <h2>週次「たまり水」詳細推移（RO処理水・Sr・濃縮廃液・建屋内訳・水位）</h2>
+          <div class="ctrl-group">
+            <select id="plWaterDetMode">
+              <option value="ro_sr_conc">RO処理水(淡水)・Sr処理水・濃縮廃液（m³）</option>
+              <option value="ro_only">RO処理水（淡水）貯蔵量 vs タンク容量（1.2万m³）</option>
+              <option value="bldg_all">建屋内滞留水 内訳（1〜4号機・PMB・HTI m³）</option>
+              <option value="bldg_lv">建屋水位推移（2・3号機・PMB・HTI T.P.+mm）</option>
+              <option value="brine">濃縮塩水 貯蔵量推移（2011〜2015年履歴）</option>
+              <option value="proc">水処理稼働量（原子炉注水 日量・ALPS 週処理量）</option>
+            </select>
+            <button class="btn" onclick="saveCanvasPng('plWaterDetChart','weekly_water_detail.png')">PNG保存</button>
+            <button class="btn primary" id="plWaterDetCsvBtn">CSV</button>
+          </div>
+        </div>
+        <div class="ext-kpi-row" id="plWaterDetKpis"></div>
+        <div class="chart-wrap" style="height:310px"><canvas id="plWaterDetChart" class="chart-cv"></canvas></div>
+        <div class="legend" id="plWaterDetLegend"></div>
+        <p class="note-line" id="plWaterDetNote"></p>
+        <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/information/newsrelease/watermanagement/index-j.html" target="_blank" rel="noopener">東京電力「高濃度の放射性物質を含むたまり水の貯蔵及び処理の状況について」週次公表PDF</a>（事故データ集 汚染水シート・水位計0%以上）</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>放射性廃棄物の保管・発生推移（固体廃棄物 ＆ 水処理二次廃棄物）</h2>
+          <div class="ctrl-group">
+            <select id="plWasteMode">
+              <option value="solid_all">固体廃棄物 合計推移（ガレキ・伐採木・使用済保護衣 m³）</option>
+              <option value="rubble_brk">瓦礫類 保管区分別内訳（屋外・シート・覆土式・貯蔵庫 m³）</option>
+              <option value="trees_brk">伐採木 保管区分別内訳（屋外集積・一時保管槽 m³）</option>
+              <option value="sec_vessels">水処理二次廃棄物：使用済ベッセル・HIC等（本・体）</option>
+              <option value="sec_sludge">水処理二次廃棄物：廃スラッジ・濃縮廃液（m³・容量線付）</option>
+            </select>
+            <button class="btn" onclick="saveCanvasPng('plWasteChart','waste_storage_trend.png')">PNG保存</button>
+            <button class="btn primary" id="plWasteCsvBtn">CSV</button>
+          </div>
+        </div>
+        <div class="ext-kpi-row" id="plWasteKpis"></div>
+        <div class="chart-wrap" style="height:310px"><canvas id="plWasteChart" class="chart-cv"></canvas></div>
+        <div class="legend" id="plWasteLegend"></div>
+        <p class="note-line" id="plWasteNote"></p>
+        <p class="src-line" id="plWasteSrc">出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">東京電力 廃炉・汚染水・処理水対策チーム「ガレキ・伐採木・水処理二次廃棄物の管理状況」月次PDF</a> ＆ 週次「たまり水」PDF</p>
+      </div>
+    </div>
+
+    <div class="split-2">
+      <div class="card">
+        <div class="card-head">
           <h2>RO装置入口 トリチウム（H-3）濃度推移（2011〜最新）</h2>
           <div class="ctrl-group">
             <label style="cursor:pointer;font-size:0.78rem"><input type="checkbox" id="plRoAnnotChk" checked> 要因注記</label>
@@ -1367,6 +1414,8 @@ function renderPlantTab() {
   drawTimeScatter("plWaterChart", wSeries, {log:false});
 
   renderPlantDischarge();
+  renderPlantWaterDetail();
+  renderPlantWaste();
   renderPlantRoH3();
   renderPlantAlpsRatio();
   renderPlantReactor();
@@ -1460,6 +1509,200 @@ function renderPlantDischarge() {
     tipFmt: v => `${fmtNum(v, 2)} ${unit}`,
   });
   $("plDisLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>ALPS処理水放出 回次別 ${unit}（計${rows.length}回）</span>`;
+}
+
+function renderPlantWaterDetail() {
+  const wd = ACC.water_detail || [];
+  const w = ACC.water || [];
+  if (!wd.length) {
+    $("plWaterDetNote").textContent = "週次たまり水詳細データがありません（export_cloud_baselines.py を実行してください）";
+    return;
+  }
+  const mode = $("plWaterDetMode").value;
+  const lastWd = wd[wd.length - 1];
+  const lastW = w.length ? w[w.length - 1] : null;
+  const lastDate = lastWd[0];
+  const capRo = lastWd[6] || 12000;
+  const capConc = lastWd[7] || 10300;
+  const roPct = lastWd[1] != null ? (lastWd[1] / capRo * 100).toFixed(0) : "-";
+
+  $("plWaterDetKpis").innerHTML = `
+    <div class="mini-kpi"><div class="lbl">RO処理水(淡水) (${lastDate})</div><div class="val" style="color:#0284c7">${fmtInt(lastWd[1])} <span style="font-size:0.72rem;color:var(--muted)">m³ (${roPct}%)</span></div></div>
+    <div class="mini-kpi"><div class="lbl">Sr処理水等</div><div class="val" style="color:#d97706">${lastW ? fmtInt(lastW[2]) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³</span></div></div>
+    <div class="mini-kpi"><div class="lbl">濃縮廃液 (容量${fmtInt(capConc)})</div><div class="val" style="color:#dc2626">${fmtInt(lastWd[2])} <span style="font-size:0.72rem;color:var(--muted)">m³</span></div></div>
+    <div class="mini-kpi"><div class="lbl">建屋 PMB / HTI</div><div class="val" style="font-size:0.88rem">${fmtInt(lastWd[4])} / ${fmtInt(lastWd[5])} <span style="font-size:0.72rem;color:var(--muted)">m³</span></div></div>`;
+
+  const wByDate = new Map(w.map(r => [r[0], r]));
+  let series = [], refLines = [], legHtml = "", note = "";
+
+  if (mode === "ro_sr_conc") {
+    series = [
+      {name: "Sr処理水等", color: "#d97706", connect: true, radius: 1.4, points: w.filter(r => r[2] != null).map(r => ({x: Date.parse(r[0]), y: r[2], tip: `${r[0]} | Sr処理水等: ${fmtInt(r[2])} m³`}))},
+      {name: "RO処理水(淡水)", color: "#0284c7", connect: true, radius: 1.5, points: wd.filter(r => r[1] != null).map(r => ({x: Date.parse(r[0]), y: r[1], tip: `${r[0]} | RO処理水(淡水): ${fmtInt(r[1])} m³ (容量 ${fmtInt(r[6]||12000)} m³)`}))},
+      {name: "濃縮廃液", color: "#dc2626", connect: true, radius: 1.4, points: wd.filter(r => r[2] != null).map(r => ({x: Date.parse(r[0]), y: r[2], tip: `${r[0]} | 濃縮廃液: ${fmtInt(r[2])} m³ (容量 ${fmtInt(r[7]||10300)} m³)`}))},
+    ];
+    refLines = [{y: capRo, label: `RO淡水タンク容量 (${fmtInt(capRo)} m³)`, color: "#0284c7", dash: [5, 4]}];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#d97706"></span>Sr処理水等（ALPS処理前水）</span>`
+            + `<span class="legend-item"><span class="swatch" style="background:#0284c7"></span>RO処理水（淡水）</span>`
+            + `<span class="legend-item"><span class="swatch" style="background:#dc2626"></span>濃縮廃液</span>`;
+    note = `※ 水位計0%以上のタンク貯蔵量（${wd[0][0]}〜${lastDate}・${wd.length}週）。RO処理水(淡水)は2026年秋に一時10,930 m³（容量の91%）まで増加後、直近${fmtInt(lastWd[1])} m³。`;
+  } else if (mode === "ro_only") {
+    series = [
+      {name: "RO淡水タンク容量", color: "#94a3b8", connect: true, dashed: true, radius: 1.0, points: wd.filter(r => r[6] != null).map(r => ({x: Date.parse(r[0]), y: r[6], tip: `${r[0]} | RO淡水タンク容量: ${fmtInt(r[6])} m³`}))},
+      {name: "RO処理水(淡水)", color: "#0284c7", connect: true, radius: 1.7, width: 2.0, points: wd.filter(r => r[1] != null).map(r => ({x: Date.parse(r[0]), y: r[1], tip: `${r[0]} | RO処理水(淡水): ${fmtInt(r[1])} m³\n余力: ${fmtInt((r[6]||12000) - r[1])} m³`}))},
+    ];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#0284c7"></span>RO処理水（淡水）貯蔵量</span>`
+            + `<span class="legend-item"><span class="swatch dashed" style="border-top-color:#94a3b8"></span>RO淡水タンク容量（現在 ${fmtInt(capRo)} m³）</span>`;
+    note = `※ 2026年4月に4,079 m³まで低下した後、夏〜秋の降雨流入増等に伴い11/5に10,930 m³（余力1,070 m³）まで増加。最新 ${lastDate}: ${fmtInt(lastWd[1])} m³（余力 ${fmtInt(capRo - (lastWd[1]||0))} m³）。`;
+  } else if (mode === "bldg_all") {
+    const defs = [
+      ["1号機", "#2563eb", r => wByDate.get(r[0])?.[7]],
+      ["2号機", "#dc2626", r => wByDate.get(r[0])?.[8]],
+      ["3号機", "#16a34a", r => wByDate.get(r[0])?.[9]],
+      ["4号機", "#ea580c", r => wByDate.get(r[0])?.[10]],
+      ["プロセス主建屋(PMB)", "#7c3aed", r => r[4]],
+      ["高温焼却炉建屋(HTI)", "#0d9488", r => r[5]],
+    ];
+    series = defs.map(([nm, col, fn]) => ({
+      name: nm, color: col, connect: true, radius: 1.3,
+      points: wd.map(r => ({x: Date.parse(r[0]), y: fn(r), d: r[0]})).filter(p => p.y != null)
+        .map(p => ({x: p.x, y: p.y, tip: `${p.d} | ${nm}: ${fmtInt(p.y)} m³`})),
+    }));
+    legHtml = defs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}</span>`).join("");
+    note = `※ 1〜4号機建屋に加え、水処理の要であるプロセス主建屋（PMB: 最新${fmtInt(lastWd[4])}m³）および高温焼却炉建屋（HTI: 最新${fmtInt(lastWd[5])}m³）を含む全建屋内滞留水の週次推移。`;
+  } else if (mode === "bldg_lv") {
+    const ldefs = [
+      ["2号機建屋水位", "#dc2626", 11],
+      ["3号機建屋水位", "#16a34a", 12],
+      ["プロセス主建屋(PMB)水位", "#7c3aed", 13],
+      ["高温焼却炉建屋(HTI)水位", "#0d9488", 14],
+    ];
+    series = ldefs.map(([nm, col, idx]) => ({
+      name: nm, color: col, connect: true, radius: 1.4,
+      points: wd.filter(r => r[idx] != null).map(r => ({x: Date.parse(r[0]), y: r[idx], tip: `${r[0]} | ${nm}: T.P.+${fmtInt(r[idx])} mm`})),
+    }));
+    legHtml = ldefs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}（T.P.+mm）</span>`).join("");
+    note = `※ 2015年11月以降の建屋滞留水の水位推移（東京湾平均海面基準 T.P.+mm）。サブドレン稼働・止水対策により大幅低下。`;
+  } else if (mode === "brine") {
+    series = [
+      {name: "濃縮塩水", color: "#7c3aed", connect: true, radius: 1.5, points: wd.filter(r => r[3] != null).map(r => ({x: Date.parse(r[0]), y: r[3], tip: `${r[0]} | 濃縮塩水: ${fmtInt(r[3])} m³`}))},
+    ];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#7c3aed"></span>濃縮塩水 貯蔵量（m³）</span>`;
+    note = `※ 震災直後に発生した高濃度濃縮塩水は最大約37万m³に達したが、ALPS・モバイルRO等による処理を進め2015年5月に全量処理完了（以降 0 m³）。`;
+  } else {
+    series = [
+      {name: "ALPS週間処理量(m³/週)", color: "#1d6fd6", connect: true, radius: 1.4, points: wd.filter(r => r[10] != null).map(r => ({x: Date.parse(r[0]), y: r[10], tip: `${r[0]} | ALPS等週間処理量: ${fmtInt(r[10])} m³/週`}))},
+      {name: "原子炉注水量(m³/日)", color: "#ea580c", connect: true, radius: 1.4, points: wd.filter(r => r[9] != null).map(r => ({x: Date.parse(r[0]), y: r[9], tip: `${r[0]} | 1〜3号機合計注水量: ${fmtNum(r[9], 1)} m³/日`}))},
+    ];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#1d6fd6"></span>ALPS等 週間処理量（m³/週）</span>`
+            + `<span class="legend-item"><span class="swatch" style="background:#ea580c"></span>原子炉注水量 日量（m³/日）</span>`;
+    note = `※ 週次「たまり水」公表値。最新 ${lastDate}: 原子炉注水量 ${fmtNum(lastWd[9], 1)} m³/日、ALPS等週間処理量 ${fmtInt(lastWd[10])} m³/週。`;
+  }
+  drawTimeScatter("plWaterDetChart", series, {log: false, refLines});
+  $("plWaterDetLegend").innerHTML = legHtml;
+  $("plWaterDetNote").textContent = note;
+}
+
+function renderPlantWaste() {
+  const sw = PEXT.solid_waste || {};
+  const sec = ACC.sec_waste || [];
+  const wd = ACC.water_detail || [];
+  const mode = $("plWasteMode").value;
+  const lt = sw.latest || {};
+  const lastSec = sec.length ? sec[sec.length - 1] : null;
+  const lastWd = wd.length ? wd[wd.length - 1] : null;
+
+  if (mode.startsWith("sec_")) {
+    $("plWasteKpis").innerHTML = `
+      <div class="mini-kpi"><div class="lbl">使用済ベッセル・HIC計 (${lastSec ? lastSec[0] : "-"})</div><div class="val" style="color:#0f172a">${lastSec ? fmtInt(lastSec[9]) : "-"} <span style="font-size:0.72rem;color:var(--muted)">本・体</span></div></div>
+      <div class="mini-kpi"><div class="lbl">ALPS保管容器 (HIC)</div><div class="val" style="color:#d97706">${lastSec ? fmtInt(lastSec[4]) : "-"} <span style="font-size:0.72rem;color:var(--muted)">基</span></div></div>
+      <div class="mini-kpi"><div class="lbl">AREVA廃スラッジ (容量700)</div><div class="val" style="color:#7c3aed">${lastSec ? fmtInt(lastSec[1]) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³ (${lastSec && lastSec[1] ? (lastSec[1]/7).toFixed(0) : "-"}%)</span></div></div>
+      <div class="mini-kpi"><div class="lbl">濃縮廃液 (容量10,300)</div><div class="val" style="color:#dc2626">${lastWd ? fmtInt(lastWd[2]) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³</span></div></div>`;
+  } else {
+    $("plWasteKpis").innerHTML = `
+      <div class="mini-kpi"><div class="lbl">瓦礫類 (${lt.as_of || "-"})</div><div class="val" style="color:#2563eb">${lt.rubble ? fmtInt(lt.rubble.vol_m3) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³ (${lt.rubble?.occ_pct ?? "-"}%)</span></div></div>
+      <div class="mini-kpi"><div class="lbl">伐採木</div><div class="val" style="color:#b45309">${lt.trees ? fmtInt(lt.trees.vol_m3) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³ (${lt.trees?.occ_pct ?? "-"}%)</span></div></div>
+      <div class="mini-kpi"><div class="lbl">使用済保護衣等</div><div class="val" style="color:#dc2626">${lt.suits ? fmtInt(lt.suits.vol_m3) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³ (${lt.suits?.occ_pct ?? "-"}%)</span></div></div>
+      <div class="mini-kpi"><div class="lbl">放射性固体廃棄物(焼却灰等)</div><div class="val" style="color:#475569">${lt.ash?.vol_m3 != null ? fmtInt(lt.ash.vol_m3) : "-"} <span style="font-size:0.72rem;color:var(--muted)">m³ (${lt.ash?.occ_pct ?? "-"}%)</span></div></div>`;
+  }
+
+  let series = [], refLines = [], legHtml = "", note = "";
+  const yms = sw.yms || [];
+  if (mode === "solid_all") {
+    if (!yms.length) {
+      $("plWasteNote").textContent = "固体廃棄物推移データがありません（fetch_plant_ext.py を実行してください）";
+      return;
+    }
+    const mkPts = (arr, lbl) => yms.map((ym, i) => arr?.[i] != null ? {x: Date.parse(ym + "-15"), y: arr[i], tip: `${ym} | ${lbl}: ${fmtInt(arr[i])} m³`} : null).filter(Boolean);
+    series = [
+      {name: "瓦礫類 合計", color: "#2563eb", connect: true, radius: 1.5, width: 2.2, points: mkPts(sw.rubble_total, "瓦礫類 合計")},
+      {name: "伐採木 合計", color: "#b45309", connect: true, radius: 1.5, width: 1.9, points: mkPts(sw.trees_total, "伐採木 合計")},
+      {name: "使用済保護衣等", color: "#dc2626", connect: true, radius: 1.4, width: 1.8, points: mkPts(sw.suits_total, "使用済保護衣等")},
+    ];
+    if (lt.rubble?.cap_m3) refLines = [{y: lt.rubble.cap_m3, label: `瓦礫類 保管容量 (${fmtInt(lt.rubble.cap_m3)} m³)`, color: "#64748b", dash: [5, 4]}];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#2563eb"></span>瓦礫類 合計（m³）</span>`
+            + `<span class="legend-item"><span class="swatch" style="background:#b45309"></span>伐採木 合計（m³）</span>`
+            + `<span class="legend-item"><span class="swatch" style="background:#dc2626"></span>使用済保護衣等（m³）</span>`
+            + (lt.rubble?.cap_m3 ? `<span class="legend-item"><span class="swatch dashed" style="border-top-color:#64748b"></span>瓦礫類 保管容量 (${fmtInt(lt.rubble.cap_m3)} m³)</span>` : "");
+    note = `※ ${yms[0]}〜${lt.as_of}（${yms.length}ヶ月）。瓦礫類はタンク解体・工事に伴い増加傾向だが、伐採木・使用済保護衣は焼却設備の稼働で大幅減少。別途、焼却灰等の放射性固体廃棄物が${fmtInt(lt.ash?.vol_m3)} m³（占有率${lt.ash?.occ_pct}%）。`;
+  } else if (mode === "rubble_brk") {
+    const defs = [
+      ["屋外集積(0.1mSv/h以下)", "#2563eb", sw.rubble_outdoor],
+      ["固体廃棄物貯蔵庫", "#991b1b", sw.rubble_storage],
+      ["シート養生(0.1〜1mSv/h)", "#16a34a", sw.rubble_sheet],
+      ["覆土式・容器(1〜30mSv/h)", "#ea580c", sw.rubble_soil],
+    ];
+    series = defs.map(([nm, col, arr]) => ({
+      name: nm, color: col, connect: true, radius: 1.4,
+      points: yms.map((ym, i) => arr?.[i] != null ? {x: Date.parse(ym + "-15"), y: arr[i], tip: `${ym} | ${nm}: ${fmtInt(arr[i])} m³`} : null).filter(Boolean),
+    }));
+    legHtml = defs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}</span>`).join("");
+    note = `※ 2028年度内までに水処理二次廃棄物・再利用対象を除く固体廃棄物の屋外一時保管を解消する目標の下、固体廃棄物貯蔵庫（赤線）への集約が進行中。`;
+  } else if (mode === "trees_brk") {
+    const defs = [
+      ["伐採木 合計", "#0f172a", sw.trees_total],
+      ["一時保管槽(枝・葉)", "#92400e", sw.trees_tank],
+      ["屋外集積(幹・根・枝・葉)", "#f59e0b", sw.trees_outdoor],
+    ];
+    series = defs.map(([nm, col, arr]) => ({
+      name: nm, color: col, connect: true, radius: 1.5, width: nm.includes("合計") ? 2.2 : 1.7,
+      points: yms.map((ym, i) => arr?.[i] != null ? {x: Date.parse(ym + "-15"), y: arr[i], tip: `${ym} | ${nm}: ${fmtInt(arr[i])} m³`} : null).filter(Boolean),
+    }));
+    if (lt.trees?.cap_m3) refLines = [{y: lt.trees.cap_m3, label: `伐採木 保管容量 (${fmtInt(lt.trees.cap_m3)} m³)`, color: "#64748b", dash: [5, 4]}];
+    legHtml = defs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}</span>`).join("");
+    note = `※ 2016〜2017年頃のピーク（約14万m³）から、雑固体廃棄物焼却設備等による減容・焼却により2026年10月末時点で ${fmtInt(lt.trees?.vol_m3)} m³（占有率 ${lt.trees?.occ_pct}%）まで半減以下。`;
+  } else if (mode === "sec_vessels") {
+    const defs = [
+      ["使用済ベッセル・HIC計", "#0f172a", 9, 2.3],
+      ["ALPS保管容器 (HIC)", "#d97706", 4, 1.8],
+      ["キュリオン使用済ベッセル", "#2563eb", 2, 1.6],
+      ["サリー使用済ベッセル", "#0d9488", 3, 1.6],
+      ["ALPS使用済ベッセル", "#7c3aed", 6, 1.6],
+    ];
+    series = defs.map(([nm, col, idx, wth]) => ({
+      name: nm, color: col, connect: true, radius: 1.3, width: wth,
+      points: sec.filter(r => r[idx] != null).map(r => ({x: Date.parse(r[0]), y: r[idx], tip: `${r[0]} | ${nm}: ${fmtInt(r[idx])} 本・体`})),
+    }));
+    refLines = [{y: 6884, label: "使用済吸着塔 保管容量 (6,884体)", color: "#dc2626", dash: [5, 4]}];
+    legHtml = defs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}</span>`).join("")
+            + `<span class="legend-item"><span class="swatch dashed" style="border-top-color:#dc2626"></span>保管容量 (6,884体)</span>`;
+    note = `※ 2011年6月〜${lastSec ? lastSec[0] : "-"}（${sec.length}週）。水処理に伴い使用済吸着塔・HICが継続的に蓄積（最新 ${lastSec ? fmtInt(lastSec[9]) : "-"} 体／容量 6,884 体＝占有率約 89%）。`;
+  } else {
+    series = [
+      {name: "濃縮廃液 (m³)", color: "#dc2626", connect: true, radius: 1.4, width: 2.0, points: wd.filter(r => r[2] != null).map(r => ({x: Date.parse(r[0]), y: r[2], tip: `${r[0]} | 濃縮廃液: ${fmtInt(r[2])} m³ (容量 ${fmtInt(r[7]||10300)} m³)`}))},
+      {name: "AREVA廃スラッジ (m³)", color: "#7c3aed", connect: true, radius: 1.4, width: 2.0, points: sec.filter(r => r[1] != null).map(r => ({x: Date.parse(r[0]), y: r[1], tip: `${r[0]} | AREVA廃スラッジ: ${fmtInt(r[1])} m³ (容量 700 m³)`}))},
+    ];
+    refLines = [
+      {y: 10300, label: "濃縮廃液タンク容量 (10,300 m³)", color: "#dc2626", dash: [5, 4]},
+      {y: 700, label: "廃スラッジ保管容量 (700 m³)", color: "#7c3aed", dash: [5, 4]},
+    ];
+    legHtml = `<span class="legend-item"><span class="swatch" style="background:#dc2626"></span>濃縮廃液（m³・水位計0%以上）</span>`
+            + `<span class="legend-item"><span class="swatch" style="background:#7c3aed"></span>AREVA 廃スラッジ（m³）</span>`;
+    note = `※ 濃縮廃液（最新 ${lastWd ? fmtInt(lastWd[2]) : "-"} m³、DS約100m³含め占有率91%）とAREVA廃スラッジ（最新 ${lastSec ? fmtInt(lastSec[1]) : "-"} m³、占有率74%）の長期保管推移。`;
+  }
+  drawTimeScatter("plWasteChart", series, {log: false, refLines});
+  $("plWasteLegend").innerHTML = legHtml;
+  $("plWasteNote").textContent = note;
 }
 
 function renderPlantRoH3() {
@@ -2113,6 +2356,35 @@ $("plWorkCsvBtn").onclick = () => {
     downloadCsv("fukushima_futeki_quarterly.csv", ["四半期","総件数","G1","G2","G3","G対象外","CAQ高","CAQ中","CAQ低","非CAQ"], ACC.futeki || []);
   }
 };
+$("plWaterDetMode").addEventListener("change", renderPlantWaterDetail);
+$("plWaterDetCsvBtn").onclick = () => downloadCsv(
+  "fukushima_weekly_water_detail.csv",
+  ["日付","RO処理水_淡水(m3)","濃縮廃液(m3)","濃縮塩水(m3)","PMB滞留水(m3)","HTI滞留水(m3)","RO容量(m3)","濃縮廃液容量(m3)","Sr容量(m3)","原子炉注水日量(m3/日)","ALPS週処理量(m3/週)","2号水位(TP+mm)","3号水位(TP+mm)","PMB水位(TP+mm)","HTI水位(TP+mm)"],
+  ACC.water_detail || []
+);
+$("plWasteMode").addEventListener("change", renderPlantWaste);
+$("plWasteCsvBtn").onclick = () => {
+  const mode = $("plWasteMode").value;
+  if (mode.startsWith("sec_")) {
+    downloadCsv(
+      "fukushima_secondary_waste_weekly.csv",
+      ["日付","AREVA廃スラッジ(m3)","キュリオン(本)","サリー(本)","ALPS_HIC(基)","ALPSカラム(塔)","ALPSベッセル(本)","モバイル(本)","フィルター(本)","使用済ベッセル等計"],
+      ACC.sec_waste || []
+    );
+  } else {
+    const sw = PEXT.solid_waste || {};
+    const yms = sw.yms || [];
+    downloadCsv(
+      "fukushima_solid_waste_monthly.csv",
+      ["年月","瓦礫類合計(m3)","瓦礫_屋外集積(m3)","瓦礫_シート養生(m3)","瓦礫_覆土式容器(m3)","瓦礫_貯蔵庫(m3)","伐採木合計(m3)","伐採木_屋外(m3)","伐採木_一時保管槽(m3)","使用済保護衣等(m3)"],
+      yms.map((ym, i) => [
+        ym, sw.rubble_total?.[i]??"", sw.rubble_outdoor?.[i]??"", sw.rubble_sheet?.[i]??"",
+        sw.rubble_soil?.[i]??"", sw.rubble_storage?.[i]??"", sw.trees_total?.[i]??"",
+        sw.trees_outdoor?.[i]??"", sw.trees_tank?.[i]??"", sw.suits_total?.[i]??"",
+      ])
+    );
+  }
+};
 $("plRoAnnotChk").addEventListener("change", renderPlantRoH3);
 $("plRoConnChk").addEventListener("change", renderPlantRoH3);
 $("plRoScaleBtn").onclick = e => {
@@ -2225,9 +2497,12 @@ function renderSourcesTab() {
       method:`自動PDF (${fmtInt(SMETA.fish_pdf_cnt||0)}件)`, span:`${inDates[0]||"-"} 〜 ${outDates[outDates.length-1]||inDates[inDates.length-1]||"-"}`,
       cnt:`港湾内${fmtInt(IN_ROWS.length)} / 港湾外${fmtInt(OUT_ROWS.length)} / 海藻${fmtInt(SW_ROWS.length)}`,
       fetched:SMETA.fish_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"H-3/Sr-90含む。2014/10/31ニベ誤記補正済"},
-    {cat:"汚染水・処理水", name:"汚染水・ALPS処理水・建屋滞留水", src:"東京電力 週次「たまり水の貯蔵及び処理の状況」PDF", url:"https://www.tepco.co.jp/decommission/information/newsrelease/watermanagement/index-j.html",
-      method:"自動PDF→マスターExcel", span:spanOf((ACC.water||[]).map(r=>r[0])), cnt:`${fmtInt((ACC.water||[]).length)} 週`,
-      fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"2017/18/24年の既知5行欠損をCOM補正済"},
+    {cat:"汚染水・処理水", name:"汚染水・ALPS処理水・建屋滞留水（週次全内訳）", src:"東京電力 週次「たまり水の貯蔵及び処理の状況」PDF", url:"https://www.tepco.co.jp/decommission/information/newsrelease/watermanagement/index-j.html",
+      method:"自動PDF→マスターExcel", span:spanOf((ACC.water||[]).map(r=>r[0])), cnt:`${fmtInt((ACC.water||[]).length)} 週 (RO/Sr/濃縮廃液/建屋PMB・HTI/水位含)`,
+      fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"2017/18/24年の既知5行欠損をCOM補正済。水処理二次廃棄物(747週)含む"},
+    {cat:"廃棄物管理", name:"固体廃棄物（ガレキ・伐採木・使用済保護衣・焼却灰等）", src:"東京電力 廃炉対策チーム「ガレキ・伐採木・水処理二次廃棄物の管理状況」PDF", url:"https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html",
+      method:"自動PDF(p1表+p4ベクター15年推移)", span:spanOf(PEXT.solid_waste?.yms), cnt:`${fmtInt((PEXT.solid_waste?.yms||[]).length)} ヶ月 (最新 ${PEXT.solid_waste?.as_of||"-"})`,
+      fetched:SMETA.plant_ext_updated||"-", status:"自動・最新", stCls:"st-ok", note:"最新PDF1本から2011/6〜最新の月次保管量・保管区分内訳・容量占有率を自動抽出"},
     {cat:"汚染水・処理水", name:"ALPS処理水 海洋放出実績（回次別）", src:"東京電力 処理水ポータル「放出実績」", url:"https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html",
       method:"自動HTML→マスターExcel", span:`第1回 〜 第${(ACC.discharge||[]).length}回`, cnt:`${(ACC.discharge||[]).length} 回`,
       fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"回次別トリチウム総量・3km最大値・放出量"},

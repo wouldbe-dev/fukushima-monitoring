@@ -801,6 +801,334 @@ def fetch_mp_dose(s: requests.Session, offline: bool = False) -> dict:
     }
 
 
+def _ym_list(start_ym: str, end_ym: str) -> list[str]:
+    sy, sm = map(int, start_ym.split("-"))
+    ey, em = map(int, end_ym.split("-"))
+    out = []
+    y, m = sy, sm
+    while (y, m) <= (ey, em):
+        out.append(f"{y:04d}-{m:02d}")
+        m += 1
+        if m > 12:
+            y += 1
+            m = 1
+    return out
+
+
+def _sample_poly_top(drawing: dict, x0: float, x1: float, n_mo: int, y_bot: float, y_top: float, y_max: float) -> list[int]:
+    """閉じた積み上げ面ポリゴンの上辺を等間隔月次グリッド (n_mo点) で線形補間サンプリング"""
+    pts = []
+    for it in drawing.get("items", []):
+        if it[0] == "l":
+            if not pts:
+                pts.append((it[1].x, it[1].y))
+            pts.append((it[2].x, it[2].y))
+    if not pts:
+        return [0] * n_mo
+    by_x = {}
+    for x, y in pts:
+        k = round(x, 2)
+        if k not in by_x or y < by_x[k]:
+            by_x[k] = y
+    xs = sorted(by_x.keys())
+    ys = [by_x[x] for x in xs]
+    span_y = max(1e-6, y_bot - y_top)
+    res = []
+    j = 0
+    for i in range(n_mo):
+        tx = x0 + (x1 - x0) * i / max(1, n_mo - 1)
+        while j + 1 < len(xs) and xs[j + 1] < tx:
+            j += 1
+        if tx <= xs[0]:
+            ty = ys[0]
+        elif tx >= xs[-1]:
+            ty = ys[-1]
+        elif j + 1 < len(xs) and xs[j + 1] > xs[j]:
+            f = (tx - xs[j]) / (xs[j + 1] - xs[j])
+            ty = ys[j] + f * (ys[j + 1] - ys[j])
+        else:
+            ty = ys[j]
+        val = max(0.0, (y_bot - ty) / span_y * y_max)
+        res.append(int(round(val, -2)))
+    return res
+
+
+def _sample_band_mid(drawing: dict, x0: float, x1: float, n_mo: int, y_bot: float, y_top: float, y_max: float) -> list[int]:
+    """太線ポリゴン（帯）の中心Y座標を等間隔月次グリッドでサンプリング"""
+    pts = []
+    for it in drawing.get("items", []):
+        if it[0] == "l":
+            pts.append((it[1].x, it[1].y))
+            pts.append((it[2].x, it[2].y))
+    span_y = max(1e-6, y_bot - y_top)
+    step = (x1 - x0) / max(1, n_mo - 1)
+    tol = max(0.9, step * 0.65)
+    res = []
+    prev = 0
+    for i in range(n_mo):
+        tx = x0 + step * i
+        near = [y for x, y in pts if abs(x - tx) <= tol]
+        if near:
+            cy = (min(near) + max(near)) / 2.0
+            val = max(0.0, (y_bot - cy) / span_y * y_max)
+            prev = int(round(val, -2))
+        res.append(prev)
+    return res
+
+
+def _parse_solid_waste_pdf(pdf_path: Path) -> dict:
+    """東電『ガレキ・伐採木・水処理二次廃棄物の管理状況』PDF（p1厳密表 + p4ベクター15年推移）を解析"""
+    doc = pymupdf.open(pdf_path)
+    if len(doc) < 4:
+        return {}
+    p1_txt = doc[0].get_text()
+    p4 = doc[3]
+    p4_txt = p4.get_text()
+
+    # 基準日 (例: 2026.10.31時点)
+    m_dt = re.search(r"管理状況\((\d{4})\.(\d{1,2})\.(\d{1,2})時点\)", p4_txt) or re.search(
+        r"管理状況\((\d{4})\.(\d{1,2})\.(\d{1,2})時点\)", p1_txt
+    )
+    if not m_dt:
+        return {}
+    ey, em, ed = int(m_dt.group(1)), int(m_dt.group(2)), int(m_dt.group(3))
+    as_of = f"{ey:04d}-{em:02d}-{ed:02d}"
+    end_ym = f"{ey:04d}-{em:02d}"
+
+    # P4 左列の3つのプロット枠を自動検出 (瓦礫類・伐採木・使用済保護衣等)
+    drs = p4.get_drawings()
+    frames = []
+    for d in drs:
+        col = tuple(round(c, 2) for c in d["fill"]) if d.get("fill") else None
+        r = d["rect"]
+        if col == (0.0, 0.0, 0.0) and len(d["items"]) == 16 and r.x0 < 150 and 280 <= r.width <= 360 and 90 <= r.height <= 125:
+            frames.append(r)
+    frames.sort(key=lambda r: r.y0)
+    if len(frames) < 3:
+        return {}
+    fr_rub, fr_tree, fr_suit = frames[0], frames[1], frames[2]
+
+    # 各枠のY軸最大値・開始年月をテキストから検出
+    spans = []
+    for b in p4.get_text("dict")["blocks"]:
+        for ln in b.get("lines", []):
+            for sp in ln.get("spans", []):
+                spans.append((sp["bbox"], sp["text"].strip()))
+
+    def find_ymax(fr, default_v):
+        mx = 0
+        for bb, txt in spans:
+            if bb[2] <= fr.x0 + 4 and fr.y0 - 8 <= (bb[1] + bb[3]) / 2 <= fr.y1 + 8:
+                t = txt.replace(",", "")
+                if t.isdigit():
+                    mx = max(mx, int(t))
+        return mx or default_v
+
+    def find_start_ym(fr, default_ym):
+        cands = []
+        for bb, txt in spans:
+            if fr.y1 - 2 <= bb[1] <= fr.y1 + 16 and bb[0] <= fr.x0 + 40:
+                m = re.search(r"(20\d{2})年(\d{1,2})月", txt)
+                if m:
+                    cands.append((bb[0], f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"))
+        cands.sort()
+        return cands[0][1] if cands else default_ym
+
+    def in_frame(d, fr):
+        r = d["rect"]
+        return r.x0 >= fr.x0 - 3 and r.x1 <= fr.x1 + 3 and r.y0 >= fr.y0 - 3 and r.y1 <= fr.y1 + 3
+
+    def color_dist(c1, c2):
+        return sum(abs(a - b) for a, b in zip(c1, c2))
+
+    # 1) 瓦礫類 (4層積み上げ)
+    rub_ymax = find_ymax(fr_rub, 700000)
+    rub_start = find_start_ym(fr_rub, "2012-02")
+    rub_yms = _ym_list(rub_start, end_ym)
+    rub_layers = {}
+    rub_targets = {
+        "storage": (0.6, 0.0, 0.0),
+        "soil_box": (1.0, 0.4, 0.0),
+        "sheet": (0.0, 1.0, 0.0),
+        "outdoor": (0.0, 0.0, 1.0),
+    }
+    for d in drs:
+        if len(d["items"]) >= 80 and d.get("fill") and in_frame(d, fr_rub):
+            fc = d["fill"]
+            for k, tc in rub_targets.items():
+                if color_dist(fc, tc) < 0.25:
+                    rub_layers[k] = _sample_poly_top(d, fr_rub.x0, fr_rub.x1, len(rub_yms), fr_rub.y1, fr_rub.y0, rub_ymax)
+    if "outdoor" not in rub_layers:
+        return {}
+    # 積み上げ上辺から各層単体値を算出
+    c_sto = rub_layers.get("storage", [0] * len(rub_yms))
+    c_sb = rub_layers.get("soil_box", c_sto)
+    c_sh = rub_layers.get("sheet", c_sb)
+    c_tot = rub_layers["outdoor"]
+    rub_storage = c_sto
+    rub_soil = [max(0, b - a) for a, b in zip(c_sto, c_sb)]
+    rub_sheet = [max(0, b - a) for a, b in zip(c_sb, c_sh)]
+    rub_outdoor = [max(0, b - a) for a, b in zip(c_sh, c_tot)]
+
+    # 2) 伐採木 (2層積み上げ)
+    tree_ymax = find_ymax(fr_tree, 200000)
+    tree_start = find_start_ym(fr_tree, "2012-02")
+    tree_yms = _ym_list(tree_start, end_ym)
+    tree_layers = {}
+    for d in drs:
+        if len(d["items"]) >= 80 and d.get("fill") and in_frame(d, fr_tree):
+            fc = d["fill"]
+            if color_dist(fc, (0.52, 0.24, 0.05)) < 0.3:
+                tree_layers["tank"] = _sample_poly_top(d, fr_tree.x0, fr_tree.x1, len(tree_yms), fr_tree.y1, fr_tree.y0, tree_ymax)
+            elif color_dist(fc, (0.96, 0.69, 0.51)) < 0.3:
+                tree_layers["total"] = _sample_poly_top(d, fr_tree.x0, fr_tree.x1, len(tree_yms), fr_tree.y1, fr_tree.y0, tree_ymax)
+    t_tank = tree_layers.get("tank", [0] * len(tree_yms))
+    t_tot = tree_layers.get("total", t_tank)
+    t_out = [max(0, b - a) for a, b in zip(t_tank, t_tot)]
+
+    # 3) 使用済保護衣等 (赤帯ポリゴン)
+    suit_ymax = find_ymax(fr_suit, 80000)
+    suit_start = find_start_ym(fr_suit, "2011-06")
+    suit_yms = _ym_list(suit_start, end_ym)
+    s_tot = [0] * len(suit_yms)
+    for d in drs:
+        if len(d["items"]) >= 80 and d.get("fill") and in_frame(d, fr_suit):
+            if color_dist(d["fill"], (1.0, 0.0, 0.0)) < 0.25:
+                s_tot = _sample_band_mid(d, fr_suit.x0, fr_suit.x1, len(suit_yms), fr_suit.y1, fr_suit.y0, suit_ymax)
+
+    # ピンク容量マーカー (p4) から各最新保管容量を取得 + P1 厳密最新表（焼却灰含む）を抽出
+    def find_cap_marker(fr, ymax):
+        for d in drs:
+            if d.get("fill") and color_dist(d["fill"], (1.0, 0.6, 1.0)) < 0.15:
+                r = d["rect"]
+                if abs(r.x0 - fr.x1) < 12 and fr.y0 - 6 <= r.y0 <= fr.y1 + 6:
+                    cy = (r.y0 + r.y1) / 2.0
+                    return int(round((fr.y1 - cy) / max(1e-6, fr.y1 - fr.y0) * ymax, -2))
+        return None
+
+    cap_rub = find_cap_marker(fr_rub, rub_ymax)
+    cap_tree = find_cap_marker(fr_tree, tree_ymax)
+    cap_suit = find_cap_marker(fr_suit, suit_ymax)
+
+    # P1 から厳密な最新数値（ガレキ・伐採木・保護衣・放射性固体廃棄物/焼却灰等）を取得
+    def parse_p1_pair(after_pat: str):
+        m = re.search(after_pat, p1_txt, re.S)
+        if not m:
+            return None, None
+        return int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
+
+    p1_rub_cap, p1_rub_vol = parse_p1_pair(r"75,000\s*/\s*133,500\s*([\d,]+)\s*[mｍ]3\s*([\d,]+)\s*[mｍ]3")
+    if not p1_rub_vol:
+        # 汎用パターン: 600,000台容量 + 400,000台保管量
+        m = re.search(r"\n([5-9]\d{2},\d{3})\n[mｍ]3\n([3-6]\d{2},\d{3})\n[mｍ]3", p1_txt)
+        if m:
+            p1_rub_cap, p1_rub_vol = int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
+    m_tr = re.search(r"\n(1\d{2},\d{3})\n[mｍ]3\n(\d{2},\d{3})\n[mｍ]3\n-\n[mｍ]3", p1_txt)
+    p1_tree_cap, p1_tree_vol = (int(m_tr.group(1).replace(",", "")), int(m_tr.group(2).replace(",", ""))) if m_tr else (None, None)
+    m_su = re.search(r"屋外集積\n([\d,]+)\n[mｍ]3\n([\d,]+)\n[mｍ]3\n覆土式", p1_txt)
+    p1_suit_cap, p1_suit_vol = (int(m_su.group(1).replace(",", "")), int(m_su.group(2).replace(",", ""))) if m_su else (None, None)
+    m_ash = re.search(r"放射性固体廃棄物（焼却灰等）.*?貯蔵庫\n([\d,]+)\n[mｍ]3\n([\d,]+)", p1_txt, re.S)
+    p1_ash_cap, p1_ash_vol = (int(m_ash.group(1).replace(",", "")), int(m_ash.group(2).replace(",", ""))) if m_ash else (None, None)
+
+    cap_rub = p1_rub_cap or cap_rub
+    cap_tree = p1_tree_cap or cap_tree
+    cap_suit = p1_suit_cap or cap_suit
+    if p1_rub_vol and c_tot:
+        c_tot[-1] = p1_rub_vol
+    if p1_tree_vol and t_tot:
+        t_tot[-1] = p1_tree_vol
+    if p1_suit_vol and s_tot:
+        s_tot[-1] = p1_suit_vol
+
+    latest = {
+        "as_of": as_of,
+        "rubble": {"vol_m3": c_tot[-1], "cap_m3": cap_rub, "occ_pct": round(c_tot[-1] / cap_rub * 100, 1) if cap_rub else None},
+        "trees": {"vol_m3": t_tot[-1], "cap_m3": cap_tree, "occ_pct": round(t_tot[-1] / cap_tree * 100, 1) if cap_tree else None},
+        "suits": {"vol_m3": s_tot[-1], "cap_m3": cap_suit, "occ_pct": round(s_tot[-1] / cap_suit * 100, 1) if cap_suit else None},
+        "ash": {"vol_m3": p1_ash_vol, "cap_m3": p1_ash_cap, "occ_pct": round(p1_ash_vol / p1_ash_cap * 100, 1) if (p1_ash_vol and p1_ash_cap) else None},
+    }
+
+    # 共通の月次軸 (2011-06..end_ym) に揃えて出力
+    all_yms = _ym_list(min(rub_start, tree_start, suit_start), end_ym)
+    rm = {ym: i for i, ym in enumerate(rub_yms)}
+    tm = {ym: i for i, ym in enumerate(tree_yms)}
+    sm = {ym: i for i, ym in enumerate(suit_yms)}
+
+    return {
+        "source": f"東京電力「ガレキ・伐採木・水処理二次廃棄物の管理状況」PDF ({pdf_path.name}, p1/p4)",
+        "as_of": as_of,
+        "yms": all_yms,
+        "rubble_total": [c_tot[rm[ym]] if ym in rm else None for ym in all_yms],
+        "rubble_outdoor": [rub_outdoor[rm[ym]] if ym in rm else None for ym in all_yms],
+        "rubble_sheet": [rub_sheet[rm[ym]] if ym in rm else None for ym in all_yms],
+        "rubble_soil": [rub_soil[rm[ym]] if ym in rm else None for ym in all_yms],
+        "rubble_storage": [rub_storage[rm[ym]] if ym in rm else None for ym in all_yms],
+        "trees_total": [t_tot[tm[ym]] if ym in tm else None for ym in all_yms],
+        "trees_outdoor": [t_out[tm[ym]] if ym in tm else None for ym in all_yms],
+        "trees_tank": [t_tank[tm[ym]] if ym in tm else None for ym in all_yms],
+        "suits_total": [s_tot[sm[ym]] if ym in sm else None for ym in all_yms],
+        "latest": latest,
+    }
+
+
+def fetch_solid_waste(s: requests.Session, offline: bool = False) -> dict:
+    """東電 ロードマップ進捗「ガレキ・伐採木・水処理二次廃棄物の管理状況」最新PDFから固体廃棄物15年推移を自動取得"""
+    print("  [5/5] 固体廃棄物（ガレキ・伐採木・使用済保護衣・焼却灰等）推移を取得中...")
+    pdf_path = None
+    if not offline:
+        today = dt.date.today()
+        found = []
+        for yr in (today.year, today.year - 1):
+            u = f"{BASE}/decommission/information/committee/roadmap_progress/{yr}-j.html"
+            raw = fetch_bytes(s, u, dest=None, force=True, offline=False, timeout=20)
+            if not raw:
+                continue
+            soup = BeautifulSoup(raw, "html.parser")
+            for a in soup.find_all("a", href=True):
+                txt = a.get_text(" ", strip=True)
+                href = a["href"]
+                if ("ガレキ" in txt or "瓦礫" in txt) and "管理状況" in txt and href.endswith(".pdf"):
+                    m = re.search(r"d(\d{6})_", href)
+                    key = m.group(1) if m else "000000"
+                    full_u = href if href.startswith("http") else (BASE + (href if href.startswith("/") else "/" + href))
+                    found.append((key, full_u))
+            if found:
+                break
+        if found:
+            found.sort(reverse=True)
+            latest_u = found[0][1]
+            fname = latest_u.rsplit("/", 1)[-1]
+            dest = EXT_DIR / fname
+            if fetch_bytes(s, latest_u, dest=dest, force=False, offline=False, timeout=40):
+                pdf_path = dest
+
+    if pdf_path is None:
+        cands = sorted(EXT_DIR.glob("d*_*-j.pdf"), reverse=True)
+        for c in cands:
+            try:
+                if "ガレキ" in pymupdf.open(c)[0].get_text() or "瓦礫" in pymupdf.open(c)[0].get_text():
+                    pdf_path = c
+                    break
+            except Exception:
+                continue
+
+    if not pdf_path or not pdf_path.exists():
+        print("    固体廃棄物管理状況PDFが見つかりません")
+        return {}
+
+    parsed = _parse_solid_waste_pdf(pdf_path)
+    if parsed:
+        lt = parsed["latest"]
+        print(
+            f"    固体廃棄物完了 ({parsed['as_of']}, {len(parsed['yms'])}ヶ月): "
+            f"ガレキ={lt['rubble']['vol_m3']:,}m3({lt['rubble']['occ_pct']}%) / "
+            f"伐採木={lt['trees']['vol_m3']:,}m3({lt['trees']['occ_pct']}%) / "
+            f"保護衣={lt['suits']['vol_m3']:,}m3({lt['suits']['occ_pct']}%) / "
+            f"焼却灰等={lt['ash']['vol_m3']:,}m3({lt['ash']['occ_pct']}%)"
+        )
+    return parsed
+
+
 def main():
     ap = argparse.ArgumentParser(description="福島第一 拡張データ（RO H-3 / ALPS比率 / PCV・注水量 / MP線量率）取得")
     ap.add_argument("--offline", action="store_true", help="キャッシュのみで実行")
@@ -824,11 +1152,13 @@ def main():
     al_new = fetch_alps_ratio(s, offline=args.offline)
     pp_new = fetch_plant_params(s, offline=args.offline)
     mp_new = fetch_mp_dose(s, offline=args.offline)
+    sw_new = fetch_solid_waste(s, offline=args.offline)
 
     ro_fin = ro_new if len(ro_new.get("dates") or []) >= max(10, len(prev.get("ro_h3", {}).get("dates") or []) // 2) else prev.get("ro_h3", ro_new)
     al_fin = al_new if (al_new.get("bands") and len(al_new["bands"]) >= 5) else prev.get("alps_ratio", al_new)
     pp_fin = pp_new if len(pp_new.get("weeks") or []) >= max(50, len(prev.get("plant_params", {}).get("weeks") or []) // 2) else prev.get("plant_params", pp_new)
     mp_fin = mp_new if len(mp_new.get("dates") or []) >= max(50, len(prev.get("mp_dose", {}).get("dates") or []) // 2) else prev.get("mp_dose", mp_new)
+    sw_fin = sw_new if len(sw_new.get("yms") or []) >= max(50, len(prev.get("solid_waste", {}).get("yms") or []) // 2) else prev.get("solid_waste", sw_new)
 
     payload = {
         "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
@@ -836,6 +1166,7 @@ def main():
         "alps_ratio": al_fin,
         "plant_params": pp_fin,
         "mp_dose": mp_fin,
+        "solid_waste": sw_fin,
     }
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     print(f"完了: {OUT_JSON} ({OUT_JSON.stat().st_size / 1024:.0f} KB)")

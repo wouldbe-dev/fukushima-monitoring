@@ -85,6 +85,8 @@ def extract_accident_workbook(wb_path: Path | None) -> dict:
     out = {
         "source_workbook": wb_path.name if wb_path else "",
         "water": [],        # [date, alps, sr, bldg_total, tank_total, all_total, cap_alps, u1, u2, u3, u4]
+        "water_detail": [], # [date, ro_fresh, conc_waste, conc_brine, pmb, hti, cap_ro, cap_conc, cap_sr, inj_day, alps_wk, lv2, lv3, lv_pmb, lv_hti]
+        "sec_waste": [],    # [date, sludge_m3, kurion, sarry, alps_hic, alps_col, alps_ves, mobile, filt, ves_tot]
         "discharge": [],    # [idx, year, period, tritium_tbq, max3km, vol_m3]
         "bypass_m": [],     # [ym, vol_m3, cum_m3, h3_gbq, count]
         "subdrain_m": [],   # [ym, vol_m3, cum_m3, h3_gbq, count]
@@ -160,6 +162,37 @@ def extract_accident_workbook(wb_path: Path | None) -> dict:
                         tot = (tank + bldg) if bldg is not None else tank
                 if any(x is not None for x in (alps, tank, tot, bldg)):
                     out["water"].append([d, alps, sr, bldg, tank, tot, cap_alps, u1, u2, u3, u4])
+
+                # 1b. 週次たまり水 詳細内訳・建屋水位・水処理稼働量
+                ro_f = _num(ws[f"E{r}"].value, 0)
+                conc_w = _num(ws[f"F{r}"].value, 0)
+                conc_b = _num(ws[f"C{r}"].value, 0)
+                cap_ro = _num(ws[f"K{r}"].value, 0)
+                cap_conc = _num(ws[f"L{r}"].value, 0)
+                cap_sr = _num(ws[f"N{r}"].value, 0)
+                inj_day = _num(ws[f"BF{r}"].value, 1)
+                alps_wk = _num(ws[f"BQ{r}"].value, 0)
+                lv2, lv3, lv_pmb, lv_hti = (_num(ws[f"{c}{r}"].value, 0) for c in ("AW", "AX", "AZ", "BA"))
+                if any(x is not None for x in (ro_f, conc_w, conc_b, pmb, hti, inj_day, alps_wk, lv2, lv_pmb)):
+                    out["water_detail"].append([
+                        d, ro_f, conc_w, conc_b, pmb, hti, cap_ro, cap_conc, cap_sr,
+                        inj_day, alps_wk, lv2, lv3, lv_pmb, lv_hti,
+                    ])
+
+                # 1c. 水処理二次廃棄物（AREVA廃スラッジ m3・使用済ベッセル/HIC等 本・体）
+                sludge = _num(ws[f"CF{r}"].value, 0)
+                v_kur = _num(ws[f"CH{r}"].value, 0)
+                v_sar = _num(ws[f"CI{r}"].value, 0)
+                v_hic = _num(ws[f"CJ{r}"].value, 0)
+                v_col = _num(ws[f"CK{r}"].value, 0)
+                v_ves = _num(ws[f"CL{r}"].value, 0)
+                v_mob = _num(ws[f"CM{r}"].value, 0)
+                v_flt = _num(ws[f"CN{r}"].value, 0)
+                v_tot = _num(ws[f"CO{r}"].value, 0)
+                if any(x is not None for x in (sludge, v_kur, v_sar, v_hic, v_tot)):
+                    out["sec_waste"].append([
+                        d, sludge, v_kur, v_sar, v_hic, v_col, v_ves, v_mob, v_flt, v_tot,
+                    ])
 
         # 2. 処理水放出量
         if "処理水放出量" in wb.sheetnames:
