@@ -1055,12 +1055,24 @@ function drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, 
   ctx.strokeRect(pad.l, pad.t, plotW, plotH);
 }
 
+function fmtAxisJp(v) {
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  const fmtTrim = n => {
+    const r = Number(n.toPrecision(6));
+    return Number.isInteger(r) ? r.toLocaleString("ja-JP") : String(r);
+  };
+  if (a >= 1e8) return sign + fmtTrim(a / 1e8) + "億";
+  if (a >= 1e4) return sign + fmtTrim(a / 1e4) + "万";
+  if (a >= 1000) return sign + a.toLocaleString("ja-JP");
+  if (a >= 1) return sign + String(Number(a.toPrecision(6)));
+  return sign + a.toPrecision(1);
+}
+
 function drawTimeScatter(canvasId, seriesList, opts={}) {
   const cv = $(canvasId);
   const {ctx, w, h} = setupCanvas(cv);
-  const pad = {l: opts.padL || 78, r: 24, t: 22, b: 40};
-  const plotW = w - pad.l - pad.r;
-  const plotH = h - pad.t - pad.b;
 
   const allPts = [];
   for (const s of seriesList) for (const p of s.points) allPts.push(p);
@@ -1086,43 +1098,55 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
   minX -= xSpan * 0.02; maxX += xSpan * 0.02;
 
   const useLog = !!opts.log;
-  let yMap, yTicks;
+  let yTicks, loExp, hiExp, linNt;
   if (useLog) {
     const floorY = opts.logFloor || Math.pow(10, Math.floor(Math.log10(Math.max(1e-4, minY))));
-    const loExp = opts.logMin !== undefined ? Math.floor(Math.log10(opts.logMin)) : Math.floor(Math.log10(Math.min(floorY, Math.max(1e-4, minY))));
-    const hiExp = opts.logMax !== undefined ? Math.ceil(Math.log10(opts.logMax)) : Math.ceil(Math.log10(Math.max(1e-3, maxY * 1.15)));
+    loExp = opts.logMin !== undefined ? Math.floor(Math.log10(opts.logMin)) : Math.floor(Math.log10(Math.min(floorY, Math.max(1e-4, minY))));
+    hiExp = opts.logMax !== undefined ? Math.ceil(Math.log10(opts.logMax)) : Math.ceil(Math.log10(Math.max(1e-3, maxY * 1.15)));
     yTicks = [];
     for (let e = loExp; e <= hiExp; e++) yTicks.push(Math.pow(10, e));
-    yMap = v => {
-      const clamped = Math.max(Math.pow(10, loExp), v);
-      const frac = (Math.log10(clamped) - loExp) / Math.max(1, hiExp - loExp);
-      return pad.t + plotH - frac * plotH;
-    };
   } else {
-    const nt = niceLinearTicks(0, Math.max(0.01, maxY * 1.08), 6);
-    yTicks = nt.ticks;
-    yMap = v => pad.t + plotH - ((v - nt.lo) / Math.max(1e-9, nt.hi - nt.lo)) * plotH;
+    linNt = niceLinearTicks(0, Math.max(0.01, maxY * 1.08), 6);
+    yTicks = linNt.ticks;
   }
+  const yFmt = opts.yFmt || fmtAxisJp;
+
+  // Y軸ラベルの最大幅を実測して左余白を動的確保（数字切れを完全防止）
+  ctx.font = `13.5px ${CHART_FONT}`;
+  const maxYLabelW = yTicks.reduce((mx, v) => Math.max(mx, ctx.measureText(yFmt(v)).width), 28);
+  const pad = {l: Math.max(opts.padL || 52, Math.ceil(maxYLabelW) + 14), r: 28, t: 22, b: 40};
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const yMap = useLog
+    ? v => {
+        const clamped = Math.max(Math.pow(10, loExp), v);
+        const frac = (Math.log10(clamped) - loExp) / Math.max(1, hiExp - loExp);
+        return pad.t + plotH - frac * plotH;
+      }
+    : v => pad.t + plotH - ((v - linNt.lo) / Math.max(1e-9, linNt.hi - linNt.lo)) * plotH;
   const xMap = x => pad.l + ((x - minX) / (maxX - minX)) * plotW;
 
-  // Build X year ticks
+  // Build X year ticks（プロット幅に応じて自動間引きし、年号の重なり・右端切れを防止）
   const y0 = new Date(minX).getFullYear();
   const y1 = new Date(maxX).getFullYear();
   const xTicks = [];
-  const stepYr = (y1 - y0) > 10 ? 2 : 1;
-  for (let yr = y0; yr <= y1 + 1; yr += stepYr) {
+  const spanYr = Math.max(1, y1 - y0);
+  const maxLabels = Math.max(3, Math.floor(plotW / 68));
+  const stepYr = Math.max(1, Math.ceil(spanYr / maxLabels));
+  const startYr = stepYr > 1 ? Math.ceil(y0 / stepYr) * stepYr : y0;
+  for (let yr = startYr; yr <= y1 + 1; yr += stepYr) {
     const ts = Date.UTC(yr, 0, 1);
     if (ts >= minX && ts <= maxX) xTicks.push(ts);
   }
   if (xTicks.length < 3) {
     xTicks.length = 0;
-    for (let i = 0; i <= 5; i++) xTicks.push(minX + (maxX - minX) * i / 5);
+    for (let i = 0; i <= 4; i++) xTicks.push(minX + (maxX - minX) * i / 4);
   }
   const xFmt = ts => {
     const d = new Date(ts);
     return (y1 - y0) >= 2 ? `${d.getFullYear()}年` : `${d.getFullYear()}/${d.getMonth()+1}`;
   };
-  const yFmt = opts.yFmt || (v => v >= 1000 ? v.toLocaleString("ja-JP") : v >= 1 ? String(v) : v.toPrecision(1));
 
   drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, xFmt);
 
@@ -1259,9 +1283,6 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
 function drawYearlyCompare(canvasId, years, seriesList, opts={}) {
   const cv = $(canvasId);
   const {ctx, w, h} = setupCanvas(cv);
-  const pad = {l: 82, r: 24, t: 22, b: 40};
-  const plotW = w - pad.l - pad.r;
-  const plotH = h - pad.t - pad.b;
 
   let minY = Infinity, maxY = -Infinity;
   for (const s of seriesList) {
@@ -1274,26 +1295,35 @@ function drawYearlyCompare(canvasId, years, seriesList, opts={}) {
   }
   if (!Number.isFinite(maxY)) maxY = 1;
   const useLog = !!opts.log && minY < Infinity;
-  let yMap, yTicks;
+  let yTicks, loExp, hiExp, linNt;
   if (useLog) {
-    const loExp = Math.floor(Math.log10(Math.max(0.1, minY)));
-    const hiExp = Math.ceil(Math.log10(Math.max(1, maxY * 1.2)));
+    loExp = Math.floor(Math.log10(Math.max(0.1, minY)));
+    hiExp = Math.ceil(Math.log10(Math.max(1, maxY * 1.2)));
     yTicks = [];
     for (let e = loExp; e <= hiExp; e++) yTicks.push(Math.pow(10, e));
-    yMap = v => {
-      const cl = Math.max(Math.pow(10, loExp), v);
-      return pad.t + plotH - ((Math.log10(cl) - loExp) / Math.max(1, hiExp - loExp)) * plotH;
-    };
   } else {
-    const nt = niceLinearTicks(0, maxY * 1.12, 6);
-    yTicks = nt.ticks;
-    yMap = v => pad.t + plotH - ((v - nt.lo) / Math.max(1e-9, nt.hi - nt.lo)) * plotH;
+    linNt = niceLinearTicks(0, maxY * 1.12, 6);
+    yTicks = linNt.ticks;
   }
+  const yFmt = opts.yFmt || fmtAxisJp;
+  ctx.font = `13.5px ${CHART_FONT}`;
+  const maxYLabelW = yTicks.reduce((mx, v) => Math.max(mx, ctx.measureText(yFmt(v)).width), 28);
+  const pad = {l: Math.max(52, Math.ceil(maxYLabelW) + 14), r: 28, t: 22, b: 40};
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const yMap = useLog
+    ? v => {
+        const cl = Math.max(Math.pow(10, loExp), v);
+        return pad.t + plotH - ((Math.log10(cl) - loExp) / Math.max(1, hiExp - loExp)) * plotH;
+      }
+    : v => pad.t + plotH - ((v - linNt.lo) / Math.max(1e-9, linNt.hi - linNt.lo)) * plotH;
 
   const xMap = idx => pad.l + ((idx + 0.5) / years.length) * plotW;
-  const xTicks = years.map((_, i) => i);
-  const yFmt = opts.yFmt || (v => v >= 1000 ? v.toLocaleString("ja-JP") : String(v));
-  drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, i => years[i] + "年");
+  const stepX = Math.max(1, Math.ceil((years.length * 52) / Math.max(100, plotW)));
+  const xTicks = years.map((_, i) => i).filter(i => i % stepX === 0);
+  const xLbl = i => /^\d{4}$/.test(String(years[i])) ? years[i] + "年" : String(years[i]);
+  drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, xLbl);
 
   const hitPoints = [];
   if (opts.bar) {

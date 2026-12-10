@@ -568,7 +568,7 @@ tr.trb-selected td { background: #eff6ff !important; }
           <div class="ctrl-group">
             <label style="cursor:pointer;font-size:0.78rem"><input type="checkbox" id="plRoAnnotChk" checked> 要因注記</label>
             <label style="cursor:pointer;font-size:0.78rem"><input type="checkbox" id="plRoConnChk"> 折れ線</label>
-            <button class="btn active-toggle" id="plRoScaleBtn" data-log="1">対数軸 (Log)</button>
+            <button class="btn" id="plRoScaleBtn" data-log="0">線形軸 (0〜)</button>
             <button class="btn" onclick="saveCanvasPng('plRoChart','ro_inlet_tritium.png')">PNG保存</button>
             <button class="btn primary" id="plRoCsvBtn">CSV</button>
           </div>
@@ -1326,7 +1326,7 @@ $("stCompareSel").addEventListener("change", renderStationChart);
 $("stScaleBtn").onclick = e => {
   const b = e.currentTarget;
   b.dataset.log = b.dataset.log === "1" ? "0" : "1";
-  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸";
+  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸 (0〜)";
   b.classList.toggle("active-toggle", b.dataset.log === "1");
   renderStationChart();
 };
@@ -1456,7 +1456,7 @@ function renderPlantDischarge() {
   const unit = m === "tritium" ? "兆Bq" : m === "vol" ? "m³" : "Bq/L (N.D.=0)";
   drawYearlyCompare("plDisChart", labels, [{name: unit, color: col, values: vals}], {
     bar: true, log: false,
-    yFmt: v => v >= 1000 ? fmtInt(v) : String(v),
+    yFmt: fmtAxisJp,
     tipFmt: v => `${fmtNum(v, 2)} ${unit}`,
   });
   $("plDisLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>ALPS処理水放出 回次別 ${unit}（計${rows.length}回）</span>`;
@@ -1557,7 +1557,7 @@ function renderPlantAlpsRatio() {
       {name: "満水タンク貯留量 (m³)", color: "#2563eb", values: al.bands.map(b => b.m3)},
     ], {
       bar: true, log: false,
-      yFmt: v => fmtInt(v),
+      yFmt: fmtAxisJp,
       tipFmt: v => `${fmtInt(v)} m³ (${(v / tot * 100).toFixed(1)}%)`,
     });
     $("plAlpsRatioLegend").innerHTML = al.bands.map(b =>
@@ -2084,7 +2084,7 @@ $("plAirMode").addEventListener("change", renderPlantAir);
 $("plAirScaleBtn").onclick = e => {
   const b = e.currentTarget;
   b.dataset.log = b.dataset.log === "1" ? "0" : "1";
-  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸";
+  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸 (0〜)";
   b.classList.toggle("active-toggle", b.dataset.log === "1");
   renderPlantAir();
 };
@@ -2118,7 +2118,7 @@ $("plRoConnChk").addEventListener("change", renderPlantRoH3);
 $("plRoScaleBtn").onclick = e => {
   const b = e.currentTarget;
   b.dataset.log = b.dataset.log === "1" ? "0" : "1";
-  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸";
+  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸 (0〜)";
   b.classList.toggle("active-toggle", b.dataset.log === "1");
   renderPlantRoH3();
 };
@@ -2143,7 +2143,7 @@ $("plMpGroup").addEventListener("change", renderPlantMp);
 $("plMpScaleBtn").onclick = e => {
   const b = e.currentTarget;
   b.dataset.log = b.dataset.log === "1" ? "0" : "1";
-  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸";
+  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸 (0〜)";
   b.classList.toggle("active-toggle", b.dataset.log === "1");
   renderPlantMp();
 };
@@ -2161,7 +2161,7 @@ $("plDrainAgg").addEventListener("change", renderPlantDrain);
 $("plDrainScaleBtn").onclick = e => {
   const b = e.currentTarget;
   b.dataset.log = b.dataset.log === "1" ? "0" : "1";
-  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸";
+  b.textContent = b.dataset.log === "1" ? "対数軸 (Log)" : "線形軸 (0〜)";
   b.classList.toggle("active-toggle", b.dataset.log === "1");
   renderPlantDrain();
 };
