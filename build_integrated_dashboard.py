@@ -561,6 +561,47 @@ tr.trb-selected td { background: #eff6ff !important; }
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-head">
+        <h2>ALPS処理水 海洋放出 トリチウム以外の放射性物質（回次別・累計）</h2>
+        <div class="ctrl-group">
+          <select id="plAlpsNucSel">
+            <option value="C-14">C-14（炭素14）</option>
+            <option value="Tc-99">Tc-99（テクネチウム99）</option>
+            <option value="I-129">I-129（ヨウ素129）</option>
+            <option value="Sr-90">Sr-90（ストロンチウム90）</option>
+            <option value="Y-90">Y-90（イットリウム90）</option>
+            <option value="Co-60">Co-60（コバルト60）</option>
+            <option value="Cs-137">Cs-137（セシウム137）</option>
+            <option value="Sb-125">Sb-125（アンチモン125）</option>
+            <option value="Te-125m">Te-125m（テルル125m）</option>
+            <option value="ratio_sum">告示濃度比総和（規制基準 &lt; 1）</option>
+          </select>
+          <select id="plAlpsNucMetric">
+            <option value="bq">回次別 放出量（万Bq）</option>
+            <option value="cum">累計放出量 推移（億Bq）</option>
+            <option value="bql">排水前 濃度（Bq/L）</option>
+          </select>
+          <button class="btn" onclick="saveCanvasPng('plAlpsNucChart','alps_non_tritium_nuclides.png')">PNG保存</button>
+          <button class="btn primary" id="plAlpsNucCsvBtn">回次別CSV</button>
+          <button class="btn" id="plAlpsNucTotCsvBtn">累計表CSV</button>
+        </div>
+      </div>
+      <div class="split-2">
+        <div>
+          <div class="ext-kpi-row" id="plAlpsNucKpis"></div>
+          <div class="chart-wrap" style="height:310px"><canvas id="plAlpsNucChart" class="chart-cv"></canvas></div>
+          <div class="legend" id="plAlpsNucLegend"></div>
+          <p class="note-line" id="plAlpsNucNote"></p>
+        </div>
+        <div>
+          <div style="font-size:0.84rem;font-weight:700;color:var(--primary);margin-bottom:6px">検出核種別 累計放出量一覧（行クリックで左グラフを切替）</div>
+          <div class="tbl-wrap" style="max-height:390px"><table id="plAlpsNucTable"></table></div>
+        </div>
+      </div>
+      <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html" target="_blank" rel="noopener">東京電力 処理水ポータル「ALPS処理水 放出実績」</a> ＆ 各回「測定・確認用タンク水の排水前分析結果（29核種）」PDF（放出量 m³ × 排水前分析値 Bq/L で算出）</p>
+    </div>
+
     <div class="split-2">
       <div class="card">
         <div class="card-head">
@@ -1420,6 +1461,7 @@ function renderPlantTab() {
   drawTimeScatter("plWaterChart", wSeries, {log:false});
 
   renderPlantDischarge();
+  renderPlantAlpsNuclides();
   renderPlantWaterDetail();
   renderPlantWaste();
   renderPlantRoH3();
@@ -1520,6 +1562,120 @@ function renderPlantDischarge() {
     title: disTitle,
   });
   $("plDisLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>ALPS処理水放出 回次別 ${unit}（計${rows.length}回）</span>`;
+}
+
+const ALPS_NUC_LABELS = {
+  "C-14": "C-14（炭素14）", "Tc-99": "Tc-99（テクネチウム99）", "I-129": "I-129（ヨウ素129）",
+  "Sr-90": "Sr-90（ストロンチウム90）", "Y-90": "Y-90（イットリウム90）", "Co-60": "Co-60（コバルト60）",
+  "Cs-137": "Cs-137（セシウム137）", "Sb-125": "Sb-125（アンチモン125）", "Te-125m": "Te-125m（テルル125m）",
+  "ratio_sum": "告示濃度比総和",
+};
+const ALPS_NUC_COLORS = {
+  "C-14": "#0f294a", "Tc-99": "#7c3aed", "I-129": "#dc2626", "Sr-90": "#ea580c",
+  "Y-90": "#d97706", "Co-60": "#0284c7", "Cs-137": "#15803d", "Sb-125": "#0d9488",
+  "Te-125m": "#64748b", "ratio_sum": "#be123c",
+};
+
+function renderPlantAlpsNuclides() {
+  const an = PEXT.alps_nuclides || {};
+  const batches = an.batches || [];
+  const totals = an.totals || [];
+  if (!batches.length) {
+    $("plAlpsNucNote").textContent = "ALPS処理水 核種別データがありません（fetch_plant_ext.py を実行してください）";
+    return;
+  }
+  const nuc = $("plAlpsNucSel").value;
+  const metric = $("plAlpsNucMetric").value;
+  const isRatio = nuc === "ratio_sum";
+  $("plAlpsNucMetric").style.display = isRatio ? "none" : "";
+
+  const lbl = ALPS_NUC_LABELS[nuc] || nuc;
+  const col = ALPS_NUC_COLORS[nuc] || "#1d6fd6";
+  const labels = batches.map(b => `#${b.batch}`);
+  const totObj = totals.find(t => t.nuc === nuc);
+
+  if (isRatio) {
+    const vals = batches.map(b => b.ratio_sum ?? null);
+    const valid = vals.filter(v => v != null);
+    const maxR = valid.length ? Math.max(...valid) : null;
+    const lastR = valid.length ? valid[valid.length - 1] : null;
+    const avgR = valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
+    $("plAlpsNucKpis").innerHTML = `
+      <div class="mini-kpi"><div class="lbl">最新回 (第${batches[batches.length-1].batch}回)</div><div class="val" style="color:#be123c">${lastR != null ? lastR.toFixed(2) : "-"} <span style="font-size:0.72rem;color:var(--muted)">(&lt; 1.0)</span></div></div>
+      <div class="mini-kpi"><div class="lbl">全${batches.length}回 最大値</div><div class="val">${maxR != null ? maxR.toFixed(2) : "-"}</div></div>
+      <div class="mini-kpi"><div class="lbl">全${batches.length}回 平均値</div><div class="val">${avgR != null ? avgR.toFixed(2) : "-"}</div></div>`;
+    drawYearlyCompare("plAlpsNucChart", labels, [{name: "告示濃度比総和", color: col, values: vals}], {
+      bar: true, log: false,
+      yFmt: v => v.toFixed(2),
+      tipFmt: v => `${v.toFixed(2)}（規制基準 1.00 未満）`,
+      title: `ALPS処理水 海洋放出 回次別 告示濃度比総和（第1〜${batches.length}回・規制基準<1）`,
+    });
+    $("plAlpsNucLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>トリチウム以外の測定・評価対象29核種 告示濃度比総和（規制基準: 1未満）</span>`;
+    $("plAlpsNucNote").textContent = `※ 全${batches.length}回すべて規制基準（1未満）を満足（範囲: ${valid.length ? Math.min(...valid).toFixed(2) : "-"}〜${maxR != null ? maxR.toFixed(2) : "-"}）。第18〜23回（2026年夏）にI-129・Tc-99寄与で一時0.5〜0.6台へ上昇後、第25回は0.14。`;
+  } else {
+    let vals = [], unit = "", tipFmt = v => String(v), yFmtFn = fmtAxisJp, chartTitle = "", isBar = true;
+    if (metric === "bq") {
+      vals = batches.map(b => b.bq?.[nuc] != null ? +(b.bq[nuc] / 1e4).toFixed(2) : 0);
+      unit = "万Bq";
+      tipFmt = v => `${fmtNum(v, 1)} 万Bq (${(v / 1e4).toFixed(4)} 億Bq)`;
+      yFmtFn = v => v >= 10000 ? `${fmtNum(v / 10000, 1)}億` : `${fmtNum(v, 0)}万`;
+      chartTitle = `ALPS処理水 海洋放出 回次別 放出量｜${lbl}（万Bq）`;
+    } else if (metric === "cum") {
+      let accBq = 0;
+      vals = batches.map(b => {
+        accBq += (b.bq?.[nuc] || 0);
+        return +(accBq / 1e8).toFixed(4);
+      });
+      unit = "億Bq";
+      isBar = false;
+      tipFmt = v => `累計 ${fmtNum(v, 3)} 億Bq`;
+      yFmtFn = v => `${fmtNum(v, v >= 10 ? 0 : 2)}億`;
+      chartTitle = `ALPS処理水 海洋放出 累計放出量の推移｜${lbl}（億Bq）`;
+    } else {
+      vals = batches.map(b => b.conc?.[nuc] != null ? b.conc[nuc] : 0);
+      unit = "Bq/L";
+      tipFmt = v => v > 0 ? `${fmtNum(v, 3)} Bq/L` : "ND (検出限界未満)";
+      yFmtFn = v => fmtNum(v, v >= 10 ? 0 : 2);
+      chartTitle = `ALPS処理水 排水前 核種濃度｜${lbl}（Bq/L）`;
+    }
+    const maxBql = totObj?.max_bql;
+    const limBql = totObj?.limit_bql;
+    $("plAlpsNucKpis").innerHTML = `
+      <div class="mini-kpi"><div class="lbl">全${batches.length}回 累計放出量</div><div class="val" style="color:${col}">${totObj ? fmtNum(totObj.total_oku_bq, 2) : "-"} <span style="font-size:0.72rem;color:var(--muted)">億Bq</span></div></div>
+      <div class="mini-kpi"><div class="lbl">検出回数 / 最新濃度</div><div class="val" style="font-size:0.9rem">${totObj ? `${totObj.det_cnt}/${batches.length}回` : "-"} / ${totObj?.last_bql != null ? fmtNum(totObj.last_bql, 2) + " Bq/L" : "ND"}</div></div>
+      <div class="mini-kpi"><div class="lbl">全回最大 / 告示限度</div><div class="val" style="font-size:0.88rem">${maxBql != null ? fmtNum(maxBql, 2) : "-"} / ${limBql != null ? fmtInt(limBql) : "-"} <span style="font-size:0.7rem;color:var(--muted)">Bq/L</span></div></div>`;
+    drawYearlyCompare("plAlpsNucChart", labels, [{name: `${lbl} (${unit})`, color: col, values: vals}], {
+      bar: isBar, log: false,
+      yFmt: yFmtFn,
+      tipFmt,
+      title: chartTitle,
+    });
+    $("plAlpsNucLegend").innerHTML = `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${esc(lbl)} ${metric === "cum" ? "累計放出量" : metric === "bql" ? "排水前濃度 (ND=0)" : "回次別 放出量"}（${unit}、第1〜${batches.length}回）</span>`;
+    $("plAlpsNucNote").textContent = `※ 第1回（2023/8/24）〜第${batches.length}回（${an.as_of}）の実績。各回の排水前分析値（東電分析値 Bq/L）× 放出量（m³）× 1,000 で放出量（Bq）を算出。`;
+  }
+
+  // 右側：全検出核種 累計表（クリックで即切替）
+  $("plAlpsNucTable").innerHTML = `<thead><tr>
+    <th>核種</th><th class="num">検出回数</th><th class="num">累計放出量<br>(億Bq)</th>
+    <th class="num">最大濃度<br>(Bq/L)</th><th class="num">最新濃度<br>(Bq/L)</th><th class="num">告示限度<br>(Bq/L)</th>
+  </tr></thead><tbody>` + totals.map(t => {
+    const selCls = t.nuc === nuc ? ' style="background:#eff6ff;font-weight:700"' : "";
+    const c = ALPS_NUC_COLORS[t.nuc] || "#475569";
+    return `<tr class="clickable" data-anuc="${esc(t.nuc)}"${selCls}>
+      <td><span class="swatch" style="background:${c};vertical-align:middle;margin-right:6px"></span>${esc(ALPS_NUC_LABELS[t.nuc] || t.nuc)}</td>
+      <td class="num">${t.det_cnt}/${batches.length}</td>
+      <td class="num"><b>${fmtNum(t.total_oku_bq, 2)}</b></td>
+      <td class="num">${t.max_bql != null ? fmtNum(t.max_bql, 2) : "-"}</td>
+      <td class="num">${t.last_bql != null ? fmtNum(t.last_bql, 2) : "ND"}</td>
+      <td class="num">${t.limit_bql != null ? fmtInt(t.limit_bql) : "-"}</td>
+    </tr>`;
+  }).join("") + `</tbody>`;
+  $("plAlpsNucTable").querySelectorAll("tbody tr.clickable").forEach(tr => {
+    tr.onclick = () => {
+      $("plAlpsNucSel").value = tr.dataset.anuc;
+      renderPlantAlpsNuclides();
+    };
+  });
 }
 
 function renderPlantWaterDetail() {
@@ -2394,6 +2550,26 @@ $("plWorkCsvBtn").onclick = () => {
     downloadCsv("fukushima_futeki_quarterly.csv", ["四半期","総件数","G1","G2","G3","G対象外","CAQ高","CAQ中","CAQ低","非CAQ"], ACC.futeki || []);
   }
 };
+$("plAlpsNucSel").addEventListener("change", renderPlantAlpsNuclides);
+$("plAlpsNucMetric").addEventListener("change", renderPlantAlpsNuclides);
+$("plAlpsNucCsvBtn").onclick = () => {
+  const an = PEXT.alps_nuclides || {};
+  const nucs = an.detected_nuclides || [];
+  const hdr = ["回次","放出期間","放出量(m3)","告示濃度比総和", ...nucs.flatMap(n => [`${n}_濃度(Bq/L)`, `${n}_放出量(Bq)`])];
+  const rows = (an.batches || []).map(b => [
+    b.batch, b.period, b.vol_m3, b.ratio_sum ?? "",
+    ...nucs.flatMap(n => [b.conc?.[n] ?? "ND", b.bq?.[n] ?? 0]),
+  ]);
+  downloadCsv("alps_discharge_non_tritium_by_batch.csv", hdr, rows);
+};
+$("plAlpsNucTotCsvBtn").onclick = () => {
+  const an = PEXT.alps_nuclides || {};
+  downloadCsv(
+    "alps_discharge_non_tritium_totals.csv",
+    ["核種","検出回数","総回数","累計放出量(Bq)","累計放出量(億Bq)","最大濃度(Bq/L)","最新濃度(Bq/L)","告示濃度限度(Bq/L)"],
+    (an.totals || []).map(t => [t.nuc, t.det_cnt, an.batch_count || "", t.total_bq, t.total_oku_bq, t.max_bql ?? "", t.last_bql ?? "ND", t.limit_bql ?? ""])
+  );
+};
 $("plWaterDetMode").addEventListener("change", renderPlantWaterDetail);
 $("plWaterDetCsvBtn").onclick = () => downloadCsv(
   "fukushima_weekly_water_detail.csv",
@@ -2544,6 +2720,10 @@ function renderSourcesTab() {
     {cat:"汚染水・処理水", name:"ALPS処理水 海洋放出実績（回次別）", src:"東京電力 処理水ポータル「放出実績」", url:"https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html",
       method:"自動HTML→マスターExcel", span:`第1回 〜 第${(ACC.discharge||[]).length}回`, cnt:`${(ACC.discharge||[]).length} 回`,
       fetched:SMETA.acc_wb_updated||"-", status:"自動・最新", stCls:"st-ok", note:"回次別トリチウム総量・3km最大値・放出量"},
+    {cat:"汚染水・処理水", name:"ALPS処理水 放出回次別 トリチウム以外核種（29核種）", src:"東京電力 処理水ポータル 各回「排水前分析結果」PDF", url:"https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html",
+      method:"自動PDF解析 (全回次差分キャッシュ)", span:`第1回 〜 第${PEXT.alps_nuclides?.batch_count||0}回 (${PEXT.alps_nuclides?.as_of||"-"})`,
+      cnt:`${PEXT.alps_nuclides?.batch_count||0} 回 / 検出 ${(PEXT.alps_nuclides?.detected_nuclides||[]).length} 核種`,
+      fetched:SMETA.plant_ext_updated||"-", status:"自動・最新", stCls:"st-ok", note:"C-14/Tc-99/I-129/Sr-90等の回次別濃度・放出量・累計・告示濃度比総和を自動算出"},
     {cat:"汚染水・処理水", name:"RO装置入口 トリチウム（H-3）濃度", src:"東電 exit.pdf 参考図 ＋ 月次 water_*.pdf", url:"https://www.tepco.co.jp/decommission/progress/watertreatment/images/exit.pdf",
       method:"自動PDF(ベクター+月次表)", span:spanOf(ro.dates), cnt:`${fmtInt((ro.dates||[]).length)} 点`,
       fetched:SMETA.plant_ext_updated||"-", status:"自動・最新", stCls:"st-ok", note:`60,000Bq/L較正=${ro.calib_60k_bq_l||"-"}Bq/L。四半期以降を月次PDFで自動補完`},

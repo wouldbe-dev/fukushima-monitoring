@@ -1129,6 +1129,231 @@ def fetch_solid_waste(s: requests.Session, offline: bool = False) -> dict:
     return parsed
 
 
+ALPS_NUC_LIMITS = {
+    "C-14": 2000, "Tc-99": 1000, "I-129": 9, "Sr-90": 30, "Y-90": 300,
+    "Co-60": 200, "Cs-137": 90, "Sb-125": 800, "Te-125m": 900,
+    "Cs-134": 60, "Mn-54": 1000, "Fe-55": 2000, "Ni-63": 6000,
+    "Se-79": 200, "Ru-106": 100, "Cd-113m": 40, "Pm-147": 3000,
+    "Sm-151": 8000, "Eu-154": 400, "Eu-155": 3000, "Pu-241": 200,
+}
+
+
+def _parse_mc_pdf(pdf_path: Path) -> tuple[float | None, dict[str, tuple[float | None, float | None]]]:
+    """東電 ALPS処理水 測定・確認用タンク水 排水前分析結果PDF (p1) から告示濃度比総和と29核種濃度を抽出"""
+    doc = pymupdf.open(pdf_path)
+    txt = doc[0].get_text()
+    m_rs = re.search(r"告示濃度比総和\s*\n?\s*([\d.]+)", txt)
+    ratio_sum = float(m_rs.group(1)) if m_rs else None
+
+    lines = [l.strip() for l in txt.splitlines() if l.strip()]
+    nucs: dict[str, tuple[float | None, float | None]] = {}
+    i = 0
+    while i < len(lines) - 4:
+        if re.fullmatch(r"\d{1,2}", lines[i]) and re.fullmatch(r"[A-Z][a-z]?-\d+[a-z]?", lines[i + 1]):
+            if lines[i + 3] == "全α":
+                i += 4
+                continue
+            nuc = lines[i + 1]
+            v_str = lines[i + 2]
+            if v_str == "ND":
+                val = None
+            else:
+                try:
+                    val = float(v_str)
+                except ValueError:
+                    val = None
+            try:
+                dl_v = float(lines[i + 4])
+            except Exception:
+                dl_v = None
+            nucs[nuc] = (val, dl_v)
+            i += 5
+        else:
+            i += 1
+    return ratio_sum, nucs
+
+
+def fetch_alps_nuclides(s: requests.Session, offline: bool = False) -> dict:
+    """ALPS処理水 海洋放出 各回の排水前分析PDFからトリチウム以外の全検出核種（濃度・放出量・累計）を取得"""
+    print("  [6/6] ALPS処理水 放出回次別 トリチウム以外核種（C-14 / Tc-99 / I-129 / Sr-90 等）を取得中...")
+    mc_dir = EXT_DIR / "alps_mc"
+    mc_dir.mkdir(parents=True, exist_ok=True)
+    meta_cache_p = mc_dir / "batches_meta.json"
+
+    # accident_base.json の discharge テーブル（[idx, yr, period, tbq, max3km, vol_m3]）を基準放出量として参照
+    dis_vols: dict[int, float] = {}
+    dis_pers: dict[int, str] = {}
+    for cand in (CACHE_DIR / "accident_cloud_state.json", TOOL_DIR / "data" / "accident_base.json"):
+        if cand.exists():
+            try:
+                d_rows = json.loads(cand.read_text(encoding="utf-8")).get("discharge") or []
+                for dr in d_rows:
+                    if isinstance(dr[0], int):
+                        dis_vols[dr[0]] = float(dr[5] or 0)
+                        dis_pers[dr[0]] = str(dr[2] or "")
+                if dis_vols:
+                    break
+            except Exception:
+                pass
+
+    meta_rows = []
+    if not offline:
+        u = f"{BASE}/decommission/progress/watertreatment/performance_of_discharges/index-j.html"
+        raw = fetch_bytes(s, u, dest=None, force=True, offline=False, timeout=25)
+        if raw:
+            soup = BeautifulSoup(raw, "html.parser")
+            for tr in soup.find_all("tr"):
+                a = tr.find("a", href=re.compile(r"measurement_confirmation|analysis", re.I))
+                if not a or not a["href"].endswith(".pdf"):
+                    continue
+                tds = [re.sub(r"\s+", " ", td.get_text()).strip() for td in tr.find_all(["th", "td"])]
+                joined = " ".join(tds)
+                m_per = re.search(
+                    r"(20\d{2})年(\d{1,2})月(\d{1,2})日\s*[～~]\s*(20\d{2})年(\d{1,2})月(\d{1,2})日", joined
+                )
+                start_iso = f"{int(m_per.group(1)):04d}-{int(m_per.group(2)):02d}-{int(m_per.group(3)):02d}" if m_per else ""
+                end_iso = f"{int(m_per.group(4)):04d}-{int(m_per.group(5)):02d}-{int(m_per.group(6)):02d}" if m_per else ""
+                m_vol = re.search(r"([\d,]+)\s*(?:m3|m³|立方メートル)", joined)
+                vol_m3 = float(m_vol.group(1).replace(",", "")) if m_vol else 0.0
+                m_rs = re.search(r"告示濃度比総和\s*([\d.]+)", joined)
+                rs_html = float(m_rs.group(1)) if m_rs else None
+                href = a["href"]
+                full_u = href if href.startswith("http") else (BASE + (href if href.startswith("/") else "/" + href))
+                meta_rows.append({
+                    "start": start_iso,
+                    "end": end_iso,
+                    "period": f"{start_iso}〜{end_iso}" if start_iso else "",
+                    "vol_m3": vol_m3,
+                    "ratio_sum": rs_html,
+                    "url": full_u,
+                    "fname": full_u.rsplit("/", 1)[-1],
+                })
+            if meta_rows:
+                meta_rows.sort(key=lambda x: x["start"] or x["fname"])
+                for idx, mr in enumerate(meta_rows, 1):
+                    mr["batch"] = idx
+                    if not mr["vol_m3"] and idx in dis_vols:
+                        mr["vol_m3"] = dis_vols[idx]
+                meta_cache_p.write_text(json.dumps(meta_rows, ensure_ascii=False, indent=1), encoding="utf-8")
+
+                # 未取得PDFのみ並列ダウンロード
+                def _dl_one(mr):
+                    dest = mc_dir / mr["fname"]
+                    if not dest.exists():
+                        ls = make_session()
+                        fetch_bytes(ls, mr["url"], dest=dest, force=False, offline=False, timeout=30)
+
+                with ThreadPoolExecutor(max_workers=6) as ex:
+                    list(ex.map(_dl_one, meta_rows))
+
+    if not meta_rows and meta_cache_p.exists():
+        try:
+            meta_rows = json.loads(meta_cache_p.read_text(encoding="utf-8"))
+        except Exception:
+            meta_rows = []
+
+    if not meta_rows:
+        # キャッシュPDF直接列挙フォールバック
+        pdfs = sorted(mc_dir.glob("measurement_confirmation_*.pdf"))
+        for idx, p in enumerate(pdfs, 1):
+            meta_rows.append({
+                "batch": idx,
+                "start": "",
+                "end": "",
+                "period": dis_pers.get(idx, f"第{idx}回"),
+                "vol_m3": dis_vols.get(idx, 0.0),
+                "ratio_sum": None,
+                "url": "",
+                "fname": p.name,
+            })
+
+    if not meta_rows:
+        print("    ALPS核種分析PDFが見つかりません")
+        return {}
+
+    parsed_batches = []
+    det_cnt: dict[str, int] = defaultdict(int)
+    cum_bq: dict[str, float] = defaultdict(float)
+    max_bql: dict[str, float] = {}
+    last_bql: dict[str, float | None] = {}
+
+    for mr in meta_rows:
+        idx = mr["batch"]
+        vol = mr.get("vol_m3") or dis_vols.get(idx, 0.0)
+        p = mc_dir / mr["fname"]
+        if not p.exists():
+            continue
+        rs_pdf, nucs = _parse_mc_pdf(p)
+        rs = rs_pdf if rs_pdf is not None else mr.get("ratio_sum")
+        conc_map = {}
+        dl_map = {}
+        bq_map = {}
+        for nuc, (val, dlv) in nucs.items():
+            if val is not None:
+                conc_map[nuc] = val
+                det_cnt[nuc] += 1
+                bq = round(val * vol * 1000.0, 1)
+                bq_map[nuc] = bq
+                cum_bq[nuc] += bq
+                if nuc not in max_bql or val > max_bql[nuc]:
+                    max_bql[nuc] = val
+                last_bql[nuc] = val
+            else:
+                if dlv is not None:
+                    dl_map[nuc] = dlv
+                if nuc not in last_bql:
+                    last_bql[nuc] = None
+        parsed_batches.append({
+            "batch": idx,
+            "period": mr.get("period") or dis_pers.get(idx, f"第{idx}回"),
+            "start": mr.get("start", ""),
+            "end": mr.get("end", ""),
+            "vol_m3": round(vol, 0),
+            "ratio_sum": rs,
+            "conc": conc_map,
+            "dl": dl_map,
+            "bq": bq_map,
+            "pdf_url": mr.get("url", ""),
+        })
+
+    if not parsed_batches:
+        return {}
+
+    detected_nuclides = sorted(det_cnt.keys(), key=lambda k: -cum_bq[k])
+    # 検出された核種のみに dl_map を絞ってJSON軽量化
+    det_set = set(detected_nuclides)
+    for b in parsed_batches:
+        b["dl"] = {k: v for k, v in b["dl"].items() if k in det_set}
+
+    totals = []
+    for nuc in detected_nuclides:
+        # 最新回の濃度
+        lv = parsed_batches[-1]["conc"].get(nuc)
+        totals.append({
+            "nuc": nuc,
+            "det_cnt": det_cnt[nuc],
+            "total_bq": round(cum_bq[nuc], 0),
+            "total_oku_bq": round(cum_bq[nuc] / 1e8, 3),
+            "max_bql": max_bql.get(nuc),
+            "last_bql": lv,
+            "limit_bql": ALPS_NUC_LIMITS.get(nuc),
+        })
+
+    as_of = parsed_batches[-1].get("end") or parsed_batches[-1].get("period", "")
+    print(
+        f"    ALPS非H-3核種完了 ({len(parsed_batches)}回, 検出{len(detected_nuclides)}核種): "
+        + " / ".join(f"{t['nuc']}={t['total_oku_bq']:.2f}億Bq" for t in totals[:4])
+    )
+    return {
+        "source": "東京電力 処理水ポータル「ALPS処理水 放出実績」＋ 各回 排水前分析結果PDF (29核種)",
+        "as_of": as_of,
+        "batch_count": len(parsed_batches),
+        "detected_nuclides": detected_nuclides,
+        "totals": totals,
+        "batches": parsed_batches,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description="福島第一 拡張データ（RO H-3 / ALPS比率 / PCV・注水量 / MP線量率）取得")
     ap.add_argument("--offline", action="store_true", help="キャッシュのみで実行")
@@ -1153,12 +1378,14 @@ def main():
     pp_new = fetch_plant_params(s, offline=args.offline)
     mp_new = fetch_mp_dose(s, offline=args.offline)
     sw_new = fetch_solid_waste(s, offline=args.offline)
+    an_new = fetch_alps_nuclides(s, offline=args.offline)
 
     ro_fin = ro_new if len(ro_new.get("dates") or []) >= max(10, len(prev.get("ro_h3", {}).get("dates") or []) // 2) else prev.get("ro_h3", ro_new)
     al_fin = al_new if (al_new.get("bands") and len(al_new["bands"]) >= 5) else prev.get("alps_ratio", al_new)
     pp_fin = pp_new if len(pp_new.get("weeks") or []) >= max(50, len(prev.get("plant_params", {}).get("weeks") or []) // 2) else prev.get("plant_params", pp_new)
     mp_fin = mp_new if len(mp_new.get("dates") or []) >= max(50, len(prev.get("mp_dose", {}).get("dates") or []) // 2) else prev.get("mp_dose", mp_new)
     sw_fin = sw_new if len(sw_new.get("yms") or []) >= max(50, len(prev.get("solid_waste", {}).get("yms") or []) // 2) else prev.get("solid_waste", sw_new)
+    an_fin = an_new if len(an_new.get("batches") or []) >= max(10, len(prev.get("alps_nuclides", {}).get("batches") or []) // 2) else prev.get("alps_nuclides", an_new)
 
     payload = {
         "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
@@ -1167,6 +1394,7 @@ def main():
         "plant_params": pp_fin,
         "mp_dose": mp_fin,
         "solid_waste": sw_fin,
+        "alps_nuclides": an_fin,
     }
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     print(f"完了: {OUT_JSON} ({OUT_JSON.stat().st_size / 1024:.0f} KB)")
