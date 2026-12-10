@@ -161,7 +161,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-family: "BIZ UDPGothic", "UD デジタル 教科書体 NK-R", "Meiryo", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -746,6 +746,8 @@ function downloadCsv(filename, headers, rows) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+const CHART_FONT = "'BIZ UDPGothic', 'UD デジタル 教科書体 NK-R', 'Meiryo', 'Yu Gothic UI', sans-serif";
+
 function saveCanvasPng(canvasId, filename) {
   const cv = $(canvasId);
   if (!cv) return;
@@ -769,7 +771,7 @@ function saveCanvasPng(canvasId, filename) {
       const label = el.textContent.replace(/\s+/g, " ").trim();
       if (!label) return;
       const sw = el.querySelector(".swatch");
-      let style = {kind: "rect", fill: "#475569", stroke: "", swW: 11, swH: 11, bold: !!el.querySelector("b")};
+      let style = {kind: "rect", fill: "#475569", stroke: "", swW: 14, swH: 14, bold: !!el.querySelector("b")};
       if (sw) {
         const scs = getComputedStyle(sw);
         const bg = scs.backgroundColor && scs.backgroundColor !== "rgba(0, 0, 0, 0)" && scs.backgroundColor !== "transparent" ? scs.backgroundColor : "";
@@ -779,32 +781,32 @@ function saveCanvasPng(canvasId, filename) {
         if (sw.classList.contains("dashed")) {
           style.kind = "dashed";
           style.stroke = btc || "#dc2626";
-          style.swW = 16; style.swH = Math.max(2, btw || 2);
+          style.swW = 22; style.swH = Math.max(2.5, btw || 2.5);
         } else if (sw.classList.contains("circle")) {
           style.kind = "circle";
           style.fill = bg || "#ffffff";
           style.stroke = btw > 0 ? btc : "";
-          style.swW = 10; style.swH = 10;
+          style.swW = 13; style.swH = 13;
         } else if (sh <= 5) {
           style.kind = "line";
           style.fill = bg || btc || "#475569";
-          style.swW = 16; style.swH = Math.max(2, sh);
+          style.swW = 22; style.swH = Math.max(3, sh);
         } else {
           style.kind = "rect";
           style.fill = bg || "#475569";
           style.stroke = btw > 0 ? btc : "";
-          style.swW = 11; style.swH = 11;
+          style.swW = 14; style.swH = 14;
         }
       }
       legendItems.push({label, style});
     });
   }
 
-  // 計測用コンテキスト
+  // 計測用コンテキスト（UDフォント・資料貼付時に約9〜10pt相当で見やすいサイズ）
   const mCv = document.createElement("canvas");
   const mCtx = mCv.getContext("2d");
-  const fontFamily = "'Yu Gothic UI', 'Meiryo', 'Segoe UI', sans-serif";
-  const padX = 18, padTop = 14, padBot = 12;
+  const fontFamily = CHART_FONT;
+  const padX = 22, padTop = 18, padBot = 16;
   const outW = cw + padX * 2;
   const maxTextW = cw;
 
@@ -825,17 +827,17 @@ function saveCanvasPng(canvasId, filename) {
   };
 
   // タイトル行の折り返し計測
-  mCtx.font = `700 14.5px ${fontFamily}`;
+  mCtx.font = `700 20px ${fontFamily}`;
   const titleLines = wrapChars(mCtx, titleText, maxTextW);
-  const titleH = titleLines.length ? titleLines.length * 20 + 8 : 0;
+  const titleH = titleLines.length ? titleLines.length * 27 + 10 : 0;
 
   // 凡例の複数行折り返しレイアウト計算
   const legRows = [];
   if (legendItems.length) {
     let row = [], rx = 0;
-    const itemGap = 16, swGap = 6;
+    const itemGap = 20, swGap = 8;
     for (const it of legendItems) {
-      mCtx.font = `${it.style.bold ? 700 : 500} 11.5px ${fontFamily}`;
+      mCtx.font = `${it.style.bold ? 700 : 500} 15px ${fontFamily}`;
       const tw = Math.ceil(mCtx.measureText(it.label).width);
       const iw = it.style.swW + swGap + tw;
       if (row.length && rx + iw > maxTextW) {
@@ -847,13 +849,13 @@ function saveCanvasPng(canvasId, filename) {
     }
     if (row.length) legRows.push(row);
   }
-  const legLineH = 19;
-  const legH = legRows.length ? legRows.length * legLineH + 10 : 0;
+  const legLineH = 24;
+  const legH = legRows.length ? legRows.length * legLineH + 14 : 0;
 
   // 出典行の折り返し計測
-  mCtx.font = `400 10.5px ${fontFamily}`;
+  mCtx.font = `400 13px ${fontFamily}`;
   const srcLines = wrapChars(mCtx, srcText, maxTextW);
-  const srcH = srcLines.length ? srcLines.length * 15 + 6 : 0;
+  const srcH = srcLines.length ? srcLines.length * 19 + 8 : 0;
 
   const outH = padTop + titleH + ch + legH + srcH + padBot;
   const tmp = document.createElement("canvas");
@@ -870,14 +872,14 @@ function saveCanvasPng(canvasId, filename) {
   // 1) タイトル描画
   if (titleLines.length) {
     ctx.fillStyle = "#0f172a";
-    ctx.font = `700 14.5px ${fontFamily}`;
+    ctx.font = `700 20px ${fontFamily}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     for (const ln of titleLines) {
       ctx.fillText(ln, padX, curY);
-      curY += 20;
+      curY += 27;
     }
-    curY += 8;
+    curY += 10;
   }
 
   // 2) 元グラフキャンバスを合成
@@ -886,7 +888,7 @@ function saveCanvasPng(canvasId, filename) {
 
   // 3) 凡例描画
   if (legRows.length) {
-    curY += 8;
+    curY += 10;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     for (const row of legRows) {
@@ -898,7 +900,7 @@ function saveCanvasPng(canvasId, filename) {
         if (st.kind === "dashed") {
           ctx.strokeStyle = st.stroke;
           ctx.lineWidth = st.swH;
-          ctx.setLineDash([4, 3]);
+          ctx.setLineDash([5, 3]);
           ctx.beginPath();
           ctx.moveTo(sx, cy);
           ctx.lineTo(sx + st.swW, cy);
@@ -909,12 +911,12 @@ function saveCanvasPng(canvasId, filename) {
         } else if (st.kind === "circle") {
           const r = st.swW / 2;
           ctx.beginPath();
-          ctx.arc(sx + r, cy, r - (st.stroke ? 0.8 : 0), 0, Math.PI * 2);
+          ctx.arc(sx + r, cy, r - (st.stroke ? 1 : 0), 0, Math.PI * 2);
           ctx.fillStyle = st.fill;
           ctx.fill();
           if (st.stroke) {
             ctx.strokeStyle = st.stroke;
-            ctx.lineWidth = 1.6;
+            ctx.lineWidth = 1.8;
             ctx.stroke();
           }
         } else {
@@ -922,30 +924,30 @@ function saveCanvasPng(canvasId, filename) {
           ctx.fillRect(sx, cy - st.swH / 2, st.swW, st.swH);
           if (st.stroke) {
             ctx.strokeStyle = st.stroke;
-            ctx.lineWidth = 1.2;
+            ctx.lineWidth = 1.4;
             ctx.strokeRect(sx, cy - st.swH / 2, st.swW, st.swH);
           }
         }
         ctx.restore();
-        ctx.fillStyle = "#334155";
-        ctx.font = `${st.bold ? 700 : 500} 11.5px ${fontFamily}`;
-        ctx.fillText(it.label, sx + st.swW + 6, cy);
+        ctx.fillStyle = "#1e293b";
+        ctx.font = `${st.bold ? 700 : 500} 15px ${fontFamily}`;
+        ctx.fillText(it.label, sx + st.swW + 8, cy);
       }
       curY += legLineH;
     }
-    curY += 2;
+    curY += 4;
   }
 
   // 4) 出典描画
   if (srcLines.length) {
     curY += 4;
-    ctx.fillStyle = "#64748b";
-    ctx.font = `400 10.5px ${fontFamily}`;
+    ctx.fillStyle = "#475569";
+    ctx.font = `400 13px ${fontFamily}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     for (const ln of srcLines) {
       ctx.fillText(ln, padX, curY);
-      curY += 15;
+      curY += 19;
     }
   }
 
@@ -1022,8 +1024,8 @@ function niceLinearTicks(minV, maxV, count=6) {
 function drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, xFmt) {
   ctx.strokeStyle = "#e5ebf3";
   ctx.lineWidth = 1;
-  ctx.fillStyle = "#5c6b7f";
-  ctx.font = "11px 'Segoe UI', 'Yu Gothic UI', sans-serif";
+  ctx.fillStyle = "#475569";
+  ctx.font = `13.5px ${CHART_FONT}`;
   // Horizontal grid + Y labels
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
@@ -1056,7 +1058,7 @@ function drawAxisGrid(ctx, pad, plotW, plotH, yMap, yTicks, yFmt, xTicks, xMap, 
 function drawTimeScatter(canvasId, seriesList, opts={}) {
   const cv = $(canvasId);
   const {ctx, w, h} = setupCanvas(cv);
-  const pad = {l: opts.padL || 66, r: 22, t: 18, b: 36};
+  const pad = {l: opts.padL || 78, r: 24, t: 22, b: 40};
   const plotW = w - pad.l - pad.r;
   const plotH = h - pad.t - pad.b;
 
@@ -1064,7 +1066,7 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
   for (const s of seriesList) for (const p of s.points) allPts.push(p);
   if (!allPts.length) {
     ctx.fillStyle = "#64748b";
-    ctx.font = "14px 'Yu Gothic UI', sans-serif";
+    ctx.font = `15px ${CHART_FONT}`;
     ctx.textAlign = "center";
     ctx.fillText("表示するデータがありません", w / 2, h / 2);
     attachHover(cv, []);
@@ -1136,9 +1138,10 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     ctx.lineTo(ax, pad.t + plotH);
     ctx.stroke();
     ctx.fillStyle = "#0284c7";
-    ctx.font = "10.5px 'Yu Gothic UI', sans-serif";
+    ctx.font = `700 12.5px ${CHART_FONT}`;
     ctx.textAlign = "left";
-    ctx.fillText("ALPS放出開始", Math.min(ax + 4, pad.l + plotW - 76), pad.t + 12);
+    ctx.textBaseline = "top";
+    ctx.fillText("ALPS放出開始", Math.min(ax + 5, pad.l + plotW - 96), pad.t + 6);
     ctx.restore();
   }
 
@@ -1157,9 +1160,10 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
       ctx.lineTo(pad.l + plotW, ry);
       ctx.stroke();
       ctx.fillStyle = rl.color || "#dc2626";
-      ctx.font = "bold 10.5px 'Yu Gothic UI', sans-serif";
+      ctx.font = `700 13.5px ${CHART_FONT}`;
       ctx.textAlign = "right";
-      ctx.fillText(rl.label || `基準値 ${rl.y}`, pad.l + plotW - 6, Math.max(pad.t + 12, ry - 4));
+      ctx.textBaseline = "bottom";
+      ctx.fillText(rl.label || `基準値 ${rl.y}`, pad.l + plotW - 6, Math.max(pad.t + 18, ry - 5));
       ctx.restore();
     }
   }
@@ -1232,20 +1236,20 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
       ctx.fill();
       // Multi-line label box
       const lines = String(an.label || "").split("\n");
-      ctx.font = "bold 10.5px 'Yu Gothic UI', sans-serif";
+      ctx.font = `700 12.5px ${CHART_FONT}`;
       const mw = Math.max(...lines.map(l => ctx.measureText(l).width));
-      const bh = lines.length * 13 + 6;
-      const bx = Math.max(pad.l + 4, Math.min(pad.l + plotW - mw - 12, tx - mw / 2 - 5));
+      const bh = lines.length * 16 + 8;
+      const bx = Math.max(pad.l + 4, Math.min(pad.l + plotW - mw - 14, tx - mw / 2 - 6));
       const by = ty > ay ? ty - 10 : ty - bh + 10;
       ctx.fillStyle = "rgba(255,255,255,0.92)";
       ctx.strokeStyle = "rgba(220,38,38,0.45)";
       ctx.lineWidth = 1;
-      ctx.fillRect(bx, by, mw + 10, bh);
-      ctx.strokeRect(bx, by, mw + 10, bh);
+      ctx.fillRect(bx, by, mw + 12, bh);
+      ctx.strokeRect(bx, by, mw + 12, bh);
       ctx.fillStyle = "#1e293b";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      lines.forEach((ln, idx) => ctx.fillText(ln, bx + 5, by + 3 + idx * 13));
+      lines.forEach((ln, idx) => ctx.fillText(ln, bx + 6, by + 4 + idx * 16));
       ctx.restore();
     }
   }
@@ -1255,7 +1259,7 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
 function drawYearlyCompare(canvasId, years, seriesList, opts={}) {
   const cv = $(canvasId);
   const {ctx, w, h} = setupCanvas(cv);
-  const pad = {l: 70, r: 24, t: 20, b: 36};
+  const pad = {l: 82, r: 24, t: 22, b: 40};
   const plotW = w - pad.l - pad.r;
   const plotH = h - pad.t - pad.b;
 
