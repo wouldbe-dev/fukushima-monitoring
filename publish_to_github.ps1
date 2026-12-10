@@ -95,10 +95,17 @@ try {
     $warnings = @()
 
     # --- 1/7 海側サンプリングポイント（海水表層・底層・海底土・護岸地下水・排水路） ---
-    Write-Log "=== 1/7 海側サンプリングポイント最新化 ==="
+    Write-Log "=== 1/7 海側サンプリングポイント・排水路確定流量最新化 ==="
     $a1 = @("fetch_seaside.py"); if ($Offline) { $a1 += "--offline" }
     $rc = Invoke-Logged $py $a1
     if ($rc -ne 0) { $warnings += "fetch_seaside (exit=$rc)"; Write-Log "[WARN] fetch_seaside exit=$rc (既存データ保持して継続)" }
+
+    $a1b = @("fetch_drain_flow.py"); if ($Offline) { $a1b += "--offline" }
+    $rc = Invoke-Logged $py $a1b
+    if ($rc -ne 0) { $warnings += "fetch_drain_flow (exit=$rc)"; Write-Log "[WARN] fetch_drain_flow exit=$rc (既存データ保持して継続)" }
+
+    $rc = Invoke-Logged $py @("compute_port_leakage.py")
+    if ($rc -ne 0) { $warnings += "compute_port_leakage (exit=$rc)"; Write-Log "[WARN] compute_port_leakage exit=$rc (既存データ保持して継続)" }
 
     # --- 2/7 廃炉拡張データ（RO入口H-3・ALPS 5区分・1〜3号機PCV/注水量・MP-1〜8） ---
     Write-Log "=== 2/7 廃炉拡張データ最新化 ==="

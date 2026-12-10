@@ -101,8 +101,8 @@ def main():
     )
     print(f"wrote data/fish_port_in_base.json ({len(port_in)} rows) & data/parsed_fish_all.json ({(DATA_DIR / 'parsed_fish_all.json').stat().st_size/1024:.0f} KB, port_out={len(fish_all['port_out'])}, sw={len(fish_all['seaweed'])}, h3={len(fish_all['fish_h3'])}, sr={len(fish_all['fish_sr'])})")
 
-    # 3) 海側サンプリング全92地点・廃炉拡張データ・NUCIA全543件の完全ベースライン
-    for fn in ("parsed_seaside.json", "parsed_plant_ext.json", "parsed_nucia.json"):
+    # 3) 海側サンプリング全92地点・廃炉拡張データ・NUCIA全543件・排水路確定流量・港湾漏洩量推計の完全ベースライン
+    for fn in ("parsed_seaside.json", "parsed_plant_ext.json", "parsed_nucia.json", "parsed_drain_flow.json", "parsed_port_leakage.json"):
         src = CACHE_DIR / fn
         if src.exists():
             shutil.copy2(src, DATA_DIR / fn)

@@ -49,8 +49,11 @@ jobs:
           restore-keys: |
             fukushima-cache-v2-
 
-      - name: 1/6 Fetch seaside CSVs (falls back to data/ baseline if Akamai-blocked)
-        run: python fetch_seaside.py || true
+      - name: 1/6 Fetch seaside CSVs & drainage flow PDFs (falls back to data/ baseline if Akamai-blocked)
+        run: |
+          python fetch_seaside.py || true
+          python fetch_drain_flow.py || true
+          python compute_port_leakage.py || true
 
       - name: 2/6 Fetch RO H-3, ALPS ratio, PCV/injection, MP dose (falls back to data/ if blocked)
         run: python fetch_plant_ext.py || true
@@ -70,7 +73,7 @@ jobs:
           test -f docs/index.html
           test -f docs/robots.txt
           grep -q 'noindex, nofollow' docs/index.html
-          python -c "import json,re; h=open('docs/index.html',encoding='utf-8').read(); d=json.loads(re.search(r'const DATA = (\{.*?\});\n',h).group(1).replace('<\\/','</')); assert len(d['port_out']['rows'])>=14000, 'port_out missing'; assert len(d['seaside'])>=85, 'seaside missing'; assert len(d['plant_ext']['ro_h3']['dates'])>=350, 'ro_h3 missing'; assert len(d['plant_ext']['plant_params']['weeks'])>=700, 'plant missing'; assert len(d['nucia']['records'])>=500, 'nucia missing'; print('DEPLOY VERIFIED OK:', len(d['seaside']), 'stations,', len(d['port_out']['rows']), 'port_out,', len(d['plant_ext']['ro_h3']['dates']), 'ro_h3')"
+          python -c "import json,re; h=open('docs/index.html',encoding='utf-8').read(); d=json.loads(re.search(r'const DATA = (\{.*?\});\n',h).group(1).replace('<\\/','</')); assert len(d['port_out']['rows'])>=14000, 'port_out missing'; assert len(d['seaside'])>=85, 'seaside missing'; assert len(d['plant_ext']['ro_h3']['dates'])>=350, 'ro_h3 missing'; assert len(d['plant_ext']['plant_params']['weeks'])>=700, 'plant missing'; assert len(d['nucia']['records'])>=500, 'nucia missing'; assert len(d['port_leakage']['monthly'])>=150, 'port_leakage missing'; print('DEPLOY VERIFIED OK:', len(d['seaside']), 'stations,', len(d['port_out']['rows']), 'port_out,', len(d['plant_ext']['ro_h3']['dates']), 'ro_h3,', len(d['port_leakage']['monthly']), 'leakage_months')"
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -1187,6 +1187,30 @@ function drawTimeScatter(canvasId, seriesList, opts={}) {
     ctx.restore();
   }
 
+  // Optional custom vertical milestone lines (e.g. 海側遮水壁閉合 2015-10-26)
+  if (Array.isArray(opts.vLines)) {
+    for (const vl of opts.vLines) {
+      if (vl.x < minX || vl.x > maxX) continue;
+      const vx = xMap(vl.x);
+      ctx.save();
+      ctx.strokeStyle = vl.color || "#64748b";
+      ctx.lineWidth = vl.width || 1.3;
+      ctx.setLineDash(vl.dash || [4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(vx, pad.t);
+      ctx.lineTo(vx, pad.t + plotH);
+      ctx.stroke();
+      if (vl.label) {
+        ctx.fillStyle = vl.color || "#475569";
+        ctx.font = `700 12px ${CHART_FONT}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(vl.label, Math.min(vx + 5, pad.l + plotW - 110), pad.t + (vl.topOffset || 6));
+      }
+      ctx.restore();
+    }
+  }
+
   // Reference horizontal line(s) (e.g., 100 Bq/kg, 告示濃度限度, WHO, ALPS停止基準)
   const refList = Array.isArray(opts.refLines) ? opts.refLines.slice() : [];
   if (opts.refY) refList.push({y: opts.refY, label: opts.refLabel || `基準値 ${opts.refY}`, color: "#dc2626"});

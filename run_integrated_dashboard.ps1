@@ -13,11 +13,15 @@ $env:PYTHONIOENCODING = "utf-8"
 
 if (-not $OutHtml) { $OutHtml = Join-Path $PSScriptRoot "output\fukushima_integrated_dashboard.html" }
 
-Write-Host "=== 1/5 海側サンプリングポイント最新化 ==="
+Write-Host "=== 1/5 海側サンプリングポイント・排水路確定流量最新化 ==="
 $seaArgs = @((Join-Path $PSScriptRoot "fetch_seaside.py"))
 if ($Offline) { $seaArgs += "--offline" }
 & python @seaArgs
 if ($LASTEXITCODE -ne 0) { throw "海側データの取得でエラーが発生しました。" }
+$flArgs = @((Join-Path $PSScriptRoot "fetch_drain_flow.py"))
+if ($Offline) { $flArgs += "--offline" }
+& python @flArgs
+& python (Join-Path $PSScriptRoot "compute_port_leakage.py")
 
 Write-Host "`n=== 2/5 廃炉拡張データ（RO H-3・ALPS比率・PCV/注水量・MP線量率）最新化 ==="
 $extArgs = @((Join-Path $PSScriptRoot "fetch_plant_ext.py"))
