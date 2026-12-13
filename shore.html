@@ -1,0 +1,241 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>護岸地下水と港湾収支</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1350px;padding:20px;background:#091824;color:#e4edf2;font:14px/1.65 system-ui;font-variant-numeric:tabular-nums}h1{font-size:23px;margin:0}h2,summary{font-size:16px;color:#8ce5de}p{margin:6px 0}small,.note{color:#afc3cf}button,select{background:#183c4b;color:white;border:1px solid #487181;padding:7px;border-radius:5px;cursor:pointer}button:hover{background:#276056}header,.controls,.cards{display:flex;gap:12px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}.controls{padding:10px 0}.controls label{font-size:12px;color:#a3c4d0}select{display:block}.cards div{flex:1;min-width:149px;background:#122c3b;padding:12px;border-top:2px solid #59d8ca}.cards b{display:block;font-size:23px}svg{width:100%;min-width:680px;cursor:crosshair}section,details{border:1px solid #2b4655;padding:12px;margin:12px 0;border-radius:8px}summary{cursor:pointer}a{color:#7ce0d8}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:5px 9px;text-align:right;border-bottom:1px solid #294353}th{color:#98c8d7}#warn{color:#ffca82}input{accent-color:#58d5cb}#bar{width:100%}tr:hover{background:#193642}#table tr{cursor:pointer}
+</style>
+<header><div><small>福島第一　／　護岸から港湾へ　　月別シナリオ</small><h1>H-3 から逆算する地下水量と Cs-137 の収支</h1></div><button id="save">月別 CSV ↓</button></header>
+<div class="row" id="basis"><button id="standard">共通基準に戻す</button> <span id="basisNote"></span>　<a href="#wide" onclick="document.getElementById('wide').open=true">交換条件へ</a></div>
+<p id="stamp"  class="note"></p>
+<div class="controls">
+<label>代表濃度<select id="group"><option value="near">海側 4区画・両核種</option><option value="front">最前列5孔・H-3専用</option><option value="belt">海側帯 12孔</option></select></label>
+<label>検出限界未満<select id="nd"><option value="0">ゼロ（端点）</option><option value="0.25">限界の25%</option><option value="0.5" selected>限界の半分（仮定）</option><option value="0.75">限界の75%</option><option value="1">検出限界</option></select></label>
+<label>外海からの戻り<select id="bg"><option value="0">控除なし（既存式）</option><option value="1">流入側を控除（広域で選択）</option></select></label>
+<label>水中在庫変化<select id="stock"><option value="0">無視</option><option value="1">前月比を加算</option></select></label>
+<label>比較流量 m³/日<select id="flow"><option value="off" selected>比較なし（初期設定）</option><option value="30">30（東電の参考条件）</option><option value="head">図読水位で試算</option><option>0</option><option>5</option><option>10</option><option>50</option></select></label>
+
+</div>
+<header><div><select id="date"></select> <button id="apply" hidden>この月を3Dに表示</button></div><span id="stage"></span></header>
+<input id="bar" type="range" min="0" aria-label="表示月">
+/*EXCHANGE.html*/
+/*MULTI.html*/
+<div class="cards" id="cards"></div><p id="warn"></p>
+<section>
+<header><h2>流量を固定しない検証 ｜ 2核種の収支は両立するか</h2><small>ND は 0 ～ 検出限界を個別に許容</small></header>
+<p id="compat"></p><div class="scroll"><table><thead><tr><th>当月</th><th>採用孔の平均 Bq/L</th><th>残差 億Bq</th><th>残差全量に必要な流量 m³/日</th></tr></thead><tbody id="limits"></tbody></table></div>
+<p id="yearFit"></p><div id="strip" style="display:flex;gap:2px;flex-wrap:wrap"></div>
+<small>橙＝共通流量なし　青緑＝重なりあり　灰＝欠測・対象外。月を選ぶと詳細を更新します。</small>
+<details><summary>補助観測と判定の読み方</summary><p id="checks"></p><p id="pairing"></p>
+<p>残差の全量が同じ観測孔群の地下水に由来し、両核種が途中で除去・追加されず、同月中に港湾に到達するという強い仮説を検査。残差上下端は、港湾側と控除側のNDを逆方向に振り、濃度の下限・上限と組み合わせます。各核種で残差＝流量×濃度×日数÷10万を満たす非負流量の共通部分を表示。信頼区間でも実流量の推定範囲でもありません。上限なしは濃度下限が0の場合です。共通部分があっても仮説は立証されません。</p>
+<p>外海補正・在庫変化・仮想沈積は画面設定と共通。サブドレン等は既存値、交換率は広域設定と共通。部分月・欠測日・孔の代表性や粒子の沈降などの不確かさは区間外です。下の点推定と違い、NDの一律置換、壁体や壁下の比較流量は使用しません。補助観測は月別の定量値平均（ドレン移送は終了月の週報値平均）。空欄は有効値なし。移送量を護岸揚水総量と同一視せず、Sr-90・Clも全経路の収支がそろわないため流量に換算しません。</p></details></section>
+<section id="mass">
+<header><h2>排水路からの供給 ｜ 4排水口のSSとCs-137</h2><button id="obsSave">原表抜粋 CSV ↓</button></header>
+<div class="controls">
+<label>粒子に伴うCsの割合<select id="particles"><option value=".25">25% 仮定</option><option value=".5" selected>50% 仮定</option><option value=".75">75% 仮定</option><option value="1">100% 仮定</option></select></label>
+<label>開渠への到達・沈積率<select id="retain"><option value="0">0%</option><option value=".1">10% 仮定</option><option value=".5">50% 仮定</option><option value="1">100% 仮定</option></select></label>
+<label>堆積物の乾燥かさ密度 t/m³<select id="rho"><option>0.5</option><option selected>1</option><option>1.5</option></select></label>
+<label>壁下等の追加仮定 m³/日<select id="extra"><option value="0">未加算</option><option>5</option><option>15</option><option>30</option><option>60</option></select></label>
+</div>
+<p id="loads"></p><p id="budget"></p>
+<div class="scroll"><table><thead><tr><th>排水口</th><th>SS mg/L</th><th>採水日の日換算 kg/日</th><th>流量日数</th><th>SS試算 t</th><th>土砂Cs Bq/kg乾</th></tr></thead><tbody id="outlets"></tbody></table></div>
+<p id="volume"></p><p id="under"></p>
+<p class="note">原表の土砂試料は乾燥重量基準。SSは月1回程度。日換算は同日のSS × 日平均流量、月試算は当月の採水平均 × 流量のある日だけの水量。採水日に流量がなければ日換算は空欄。雨天ピーク、掃流砂、未測定日を補っていません。乾燥土砂のCsは別試料で、SSには乗じません。Csの沈積は粒子割合 × 到達・沈積率を全排水路のCsに乗じる独立の試算です。沈積を除いた全量が港外に出ると仮定した割合を表示します。</p>
+<details><summary>ろ過前後の分析、SS、土砂の出典と仮定</summary>
+<p id="pairStats"></p><div class="scroll"><table><thead><tr><th>日付</th><th>K系統の調査地点</th><th>前 Bq/L</th><th>後 Bq/L</th><th>差の割合</th><th>出典</th></tr></thead><tbody id="pairs"></tbody></table></div>
+<p>同一原表・同日・同名で「ろ過前」「ろ過後」が明記された一対のみ。高濃度地点を含む過去の調査で、排水口の現在の粒子態率には外挿できません。2015年公表の別調査では0.45 μmろ過。<a href="https://www.tepco.co.jp/decommission/information/committee/local_reconciliation/pdf/2015/l150413_19-j.pdf#page=75" target="_blank">東電の枝管調査</a> ／ <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/drainage_channel/index-j.html" target="_blank">排水路原表</a></p>
+<p>開渠の再被覆面積約12,000 m² × 堆積層平均約0.5 m ≈ 6,000 m³。図からの概算で、港湾全体の実測体積ではありません。施工後の増分実測は未確認。<a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2024/d240627_11-j.pdf#page=5" target="_blank">施工断面</a></p>
+<p>壁下の追加流量は独立した感度条件。東電資料では互層部下端より数m下まで根入れ。全延長の水密性や深部の流量はこの断面から特定できません。代表水質を共通とした仮定で、H-3逆算値に上乗せしません。<a href="https://www.tepco.co.jp/nu/fukushima-np/handouts/2016/images2/handouts_160818_03-j.pdf#page=11" target="_blank">設置深さの縦断図</a></p>
+</details></section>
+
+<section><small>全期間 ｜ 縦軸 log(1＋値)　折れ線の切れ目は欠測・逆算不能。グラフをクリックして移動</small><div class="scroll"><svg id="plot" viewBox="0 0 1060 543"></svg></div>
+<p id="detail"></p><p id="sites" class="note"></p></section>
+<section><h2>選択年度 ｜ 一定流量で年間収支を合わせると</h2><div id="year"></div><p class="note">負の月も相殺して合算し、H-3残差合計を各月の代表濃度 × 日数の合計で割ります。同じ流量を各月のCsに適用。欠測月は除外し、年換算しません。下表は月ごとに独立に逆算するため結果が異なります。</p></section>
+<h2>年度別 ｜ 共通の計算可能月だけを集計</h2>
+<p class="note">流量は日数加重平均。放射能は億Bqの合計。説明比は地下水由来の試算量 ÷ Cs残差。100%超は仮定の不整合を示し得ます。</p>
+<div class="scroll"><table><thead><tr><th>年度</th><th>採用／収録月</th><th>逆算 m³/日</th><th>H-3残差</th><th>Cs残差</th><th>逆算水量のCs</th><th>説明比</th><th>比較流量のCs</th><th>比較時の比</th></tr></thead><tbody id="table"></tbody></table></div>
+<section><h2>排水路からの堆積仮説 ｜ 港湾内への流入分</h2><p id="sed"></p>
+<p id="rainTest"></p><p>被覆後も降雨時に排水路から土砂が流入し得ます。既存の排水路Cs負荷に粒子割合と到達・沈積率を掛け、沈積分を海水への供給から差し引きます。Kは全排水路の内数。流入先は港湾全体で、開渠への到達率や底土の起源は未確定です。2012年の被覆から流量記録開始までの堆積は対象外です。</p></section>
+<details open><summary>計算の意味と限界</summary>
+<p>共通基準は港湾8区画、交換率0.44/日。H-3残差 ＝ 港湾流出 − 外海戻り ＋ 水中在庫変化 − 排水路 − サブドレン等。残差をすべて地下水に帰属させた場合の等価流量 Q ＝ 残差（億Bq/月）×10⁵ ÷ 日数 ÷ H-3（Bq/L）。負の残差は保持し、流量への変換は保留。Cs試算 ＝ Q × 日数 × Cs濃度 × 10⁻⁵。Cs残差では排水路の未沈積分のみ控除。再懸濁、吸着遅延、他の供給、ALPS放出の再流入等を独立には分離できません。</p>
+<p>海側は平面図による選定。海側4孔はNo.0-1、1-8、2-7、3-4の両核種がそろう場合に孔別月平均を等重みで平均。最前列5孔はNo.0-1、0-3-1、1-9、2-7、3-5でH-3専用。5孔・12孔設定は半数以上かつ3区画以上が必要。試料日・深さ・流量が一致する保証はなく、No.1-6は全ケースから除外。検出限界未満は全系列で選択した置換を使用。既存推計の両端は線形補間。初期値のND半値は感度分析の便宜的な設定です。NDゼロでCsがゼロでも不検出を意味し得ます。年度の採用月数は条件で変わります。</p>
+<p>外海戻りは選択した流入側濃度 × 対象海水量（L） × 交換率 × 日数。水中在庫は港内月平均濃度 × 対象海水量（L）。月末実測はなく、外海の検出限界が高い月には過大控除もあり得ます。残差の大小だけで漏洩の有無を判定できません。</p>
+<p>東電の閉合前想定は 10⁻⁸ m/s × 12 m × 780 m × 1.8 m ÷ 0.5 m × 86,400 ＝ 29.1 m³/日。閉合後の潮汐応答からも透水係数を大きめに評価。2019年資料では2016年1～3月50、2018年1～3月・11月～2019年3月の掲載期間30を仮定。比較流量は選択時のみ閉合後に適用。観測孔の代表濃度・H-3逆算には使いません。図読ケースでは地下水ドレン観測井の概読水位から平均潮位T.P.0 mを引き、同式を使用。実測流量ではありません。2015年10月の閉合以前には逆算を行いません。</p>
+<p>開渠の初回被覆は2012年7月まで。港湾被覆は2014年7月17日～10月3日、12月14日～2015年4月23日。1～4号機開渠再被覆は2023年10月16日開始、2024年1月25日覆砂完了、2月19日覆土開始、6月3日現場完了、6月13日完了判断（後年資料の2月完了表記と異なるため同時期の工事記録を採用）。施工月は混在。3Dの帯は開渠の模式断面で、港湾全体の位置や厚さを再現していません。</p>
+<p>東電資料　<a target="_blank" href="https://www.tepco.co.jp/nu/fukushima-np/handouts/2016/images2/handouts_161226_03-j.pdf#page=39">算定式・潮汐評価</a> ／ <a target="_blank" href="https://www.meti.go.jp/earthquake/nuclear/decommissioning/committee/osensuitaisakuteam/2019/03/3-1-8.pdf#page=9">2019年水収支</a> ／ <a target="_blank" href="https://www.tepco.co.jp/decommission/information/committee/watermanagement/pdf/2024/c240130_03-j.pdf#page=67">2024年仕様</a> ／ <a target="_blank" href="https://www.tepco.co.jp/decommission/information/committee/local_reconciliation/pdf/2015/l150622_10-j.pdf#page=84">港湾被覆</a> ／ <a target="_blank" href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2023/d230727_06-j.pdf#page=30">土砂流入</a> ／ <a target="_blank" href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2024/d240627_11-j.pdf#page=5">再被覆</a></p></details>
+<script>
+const input=/*INPUT*/, $=id=>document.getElementById(id),R=input.rows,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,fmt=v=>v==null?'—':v.toLocaleString('ja-JP',{maximumSignificantDigits:4}), ok=(...a)=>a.every(Number.isFinite);
+let A,annual;
+input.near=['0-1','1-8','2-7','3-4'];
+const val=id=>+$(id).value, phase=m=>m<'2014-07'?'開渠初回被覆済':m<='2014-10'?'港湾第1期施工月を含む':m<'2014-12'?'港湾第1期後':m<='2015-04'?'港湾第2期施工月を含む':m<'2023-10'?'港湾被覆後':m<='2024-06'?'開渠再被覆工事期間':'開渠再被覆後';
+const S=input.sed, channels=['K','A','BC','物揚場'], ix={};
+for(const row of S.obs)(ix[row[0].slice(0,7)]??=[]).push(row);
+const conv=v=>typeof v==='string'?+v.slice(1)*val('nd'):v;
+function mass(m){
+ const result={};let tonnes=0,covered=0,days=0;
+ for(const n of channels){
+   const raw=(ix[m]||[]).filter(o=>o[1]===n),ss=raw.filter(o=>o[2]==='ss'),soil=raw.filter(o=>o[2]==='soil');
+   const concentration=avg(ss.map(o=>conv(o[3]))), flow=S.vol[m]?.[n];
+   const load=flow&&ok(concentration)?concentration*flow[0]/1e6:null;
+   if(ok(load)){tonnes+=load;covered++;days+=flow[1]}
+   result[n+'mgL']=concentration;result[n+'tonnes']=load;result[n+'days']=flow?.[1]??null;
+ }
+ return {...result,ssTonnes:covered?tonnes:null,covered,ssDays:days,sedM3:covered?tonnes*val('retain')/val('rho'):null}
+}
+const urlLink=(i,label)=>'<a target="_blank" rel="noopener" href="'+S.urls[i]+'">'+label+'</a>';
+const diffs=S.pairs.filter(o=>ok(o[2],o[4])&&o[2]>0).map(o=>100*(1-o[4]/o[2])).sort((a,b)=>a-b);
+$('pairStats').textContent='明示ペア '+S.pairs.length+'組。両側定量 '+diffs.length+'組の差の割合は '+fmt(diffs[0])+'～'+fmt(diffs.at(-1))+'%、中央値 '+fmt(avg([diffs[Math.floor((diffs.length-1)/2)],diffs[Math.floor(diffs.length/2)]]))+'%。';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+$('pairs').innerHTML=S.pairs.map(([d,n,a,id,b,id2,i])=>'<tr>'+[d,esc(n),esc(a),esc(b),ok(a,b)&&a>0?fmt(100*(1-b/a))+'%':'—',urlLink(i,esc(id)+' / '+esc(id2))].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+function drawMass(r,fy){
+ const rows=annual[fy].filter(o=>ok(o.dep,o.portCs)),g=sum(rows,'portCs'),p=sum(rows,'dep'),k=rows.filter(o=>ok(o.K)),kg=sum(k,'K');
+ $('loads').textContent=r.m+'　排水路Cs '+fmt(r.dep)+' 億Bq　→　仮想沈積 '+fmt(r.settled)+' ／ 残り '+fmt(r.exportable)+' 億Bq　｜　港湾総流出の '+fmt(r.drainPct)+'% 相当';
+ $('budget').textContent=fy+'年度 '+rows.length+'か月　港湾総流出 '+fmt(g)+' 億Bq、排水路 '+fmt(p)+'（K '+fmt(kg)+'、'+k.length+'か月）億Bq。全量移動なら '+fmt(g>0?100*p/g:null)+'%、仮想沈積を除くと '+fmt(g>0?100*sum(rows,'exportable')/g:null)+'%。';
+ $('outlets').innerHTML=channels.map(n=>{
+  const a=(ix[r.m]||[]).filter(o=>o[1]===n),ss=a.filter(o=>o[2]==='ss'),soil=a.filter(o=>o[2]==='soil');
+  const links=list=>list.map(o=>urlLink(o[5],esc(o[3]))).join(' / ')||'—';
+  return '<tr>'+[n,links(ss),fmt(avg(ss.filter(o=>ok(o[6])).map(o=>86.4*o[6]*conv(o[3])))),fmt(r[n+'days']),fmt(r[n+'tonnes']),links(soil)].map(x=>'<td>'+x+'</td>').join('')+'</tr>'
+ }).join('');
+ const a=A.filter(o=>o.m<='2023-09'&&o.covered===4),b=A.filter(o=>o.m>='2024-07'&&o.m<=r.m&&o.covered===4);
+ $('volume').textContent='旧被覆後の堆積層は概算6,000 m³。再施工前の4口共通月 '+a[0]?.m+'～'+a.at(-1)?.m+'（'+a.length+'か月）でSS試算 '+fmt(sum(a,'ssTonnes'))+' t（K流量記録 '+sum(a,'Kdays')+' / '+sum(a,'days')+'日） → 仮想堆積 '+fmt(sum(a,'sedM3'))+' m³（参考体積の '+fmt(sum(a,'sedM3')/60)+'%）。期間が異なるため全期間の寄与率は不明。'+(b.length?' 再被覆後から選択月までの4口共通 '+b.length+'か月は '+fmt(sum(b,'sedM3'))+' m³。':'');
+ $('under').textContent=$('flow').value==='off'?'流量の比較はオフです。観測孔の代表濃度とH-3残差から等価流量を求めます。実際に海へ移動する水の濃度・流量はこの収支だけでは決まりません。':'壁体の比較条件 '+fmt(r.wall)+' ＋ 壁下等の仮定 '+fmt(r.extra)+' ＝ '+fmt(r.ref)+' m³/日。H-3逆算は全経路合計の等価量であり、壁体と壁下の内訳は決まりません。';
+}
+$('obsSave').onclick=()=>{
+ const rows=[['date','site','matrix','value','request','source','flow_m3s'],...S.obs.map(([d,n,k,v,id,i,q])=>[d,n,k,v,id,S.urls[i],q]),...S.pairs.flatMap(([d,n,x,id,y,id2,i])=>[[d,n,'before',x,id,S.urls[i]],[d,n,'after',y,id2,S.urls[i]]])];
+ const a=document.createElement('a');a.download='sediment-observations.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+};
+
+let shared,bounds;
+function joint(o,i,ids,trap){
+ const prev=R[i-1], m=o.m, t=o.days/1e5;
+ const extras=o.aux;
+ let out={...extras};
+ function one(k,j){
+  const fields=['Min','Max','ResidualMin','ResidualMax','Qmin','Qmax'];
+  for(const x of fields)out[k+x]=null;
+  if(!ids.length||!ids.every(n=>o.samples[n][j].length))return null;
+  const ends=(a,b)=>avg(a.map(v=>typeof v==='string'?b*Number(v.slice(1)):v));
+  const c=[0,1].map(b=>avg(ids.map(n=>ends(o.samples[n][j],b))));
+  out[k+'Min']=c[0];out[k+'Max']=c[1];
+  if(m<='2015-10')return null;
+  const [lo,hi]=bounds.map(a=>a[i+j*R.length].gap);
+  if(!ok(lo,hi))return null;
+  out[k+'ResidualMin']=lo;out[k+'ResidualMax']=hi;
+  if(hi<0||(!c[1]&&lo>0))return [];
+  const a=lo>0?lo/t/c[1]:0,b=c[0]?hi/t/c[0]:Infinity;
+  out[k+'Qmin']=a;out[k+'Qmax']=b;
+  return [a,b]
+ }
+ const h=one('h',0),c=one('c',1);
+ const a=Math.max(h?.[0],c?.[0]),b=Math.min(h?.[1],c?.[1]);
+ out.joint=!h||!c?'対象外':a<=b?'重なりあり':'共通流量なし';
+ out.jointMin=a<=b?a:null;out.jointMax=a<=b?b:null;
+ return out
+}
+function jointView(r,fy){
+ const n=v=>v===Infinity?'上限なし':fmt(v),range=(a,b)=>a==null?'—':n(a)+' ～ '+n(b);
+ $('compat').textContent=r.m+'　'+r.joint+(r.jointMin!=null?'　'+range(r.jointMin,r.jointMax)+' m³/日':'')+'　｜　両残差の全量を同じ地下水に帰属させた場合';
+ $('limits').innerHTML=['h','c'].map(k=>'<tr>'+[k==='h'?'H-3':'Cs-137',...['','Residual','Q'].map(p=>p==='Q'?range(r[k+'Qmin'],r[k+'Qmax']):range(r[k+p+'Min'],r[k+p+'Max']))].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+ const tested=annual[fy].filter(o=>o.joint!=='対象外');
+ $('yearFit').textContent=fy+'年度　判定可能 '+tested.length+'か月のうち、共通流量なし '+tested.filter(o=>o.joint==='共通流量なし').length+'か月';
+ $('strip').replaceChildren(...annual[fy].map(o=>{
+ const b=document.createElement('button');b.textContent=o.m.slice(5)+'月';b.style.background=({'共通流量なし':'#984b24','重なりあり':'#126963'})[o.joint]||'#41535e';b.title=o.joint;if(o===r)b.style.borderColor='white';b.onclick=()=>goMonth(o.m);return b
+ }));
+ $('checks').textContent='Sr-90（Bq/L） No.1-8 '+fmt(r.sr18)+' ／ 港湾内北側 '+fmt(r.srNorth)+' ／ 港湾口 '+fmt(r.srMouth)+'　｜　塩化物（ppm） No.1-9 '+fmt(r.cl19)+' ／ No.2-7 '+fmt(r.cl27);
+ $('pairing').textContent='地下水ドレン水位（図読 T.P. m） '+fmt(r.head)+'　｜　ドレンから建屋への移送（m³/日） '+fmt(r.transfer)+'　｜　浪江降雨（mm/月） '+fmt(r.rain);
+}
+/*MULTI.js*/
+/*EXCHANGE.js*/
+function compute(){
+ const off=$('flow').value==='off';$('extra').disabled=off;
+ const f=val('nd'),interp=a=>a&&ok(a[0],a[1])?a[0]*(1-f)+a[1]*f:null;
+ const group=$('group').value, list=input[group]||[group];
+ A=R.map((r,i)=>{
+  const {m,days,sub,head}=r,t=days/1e5;
+  const means=n=>r.samples[n]?.map(a=>avg(a.map(v=>typeof v==='string'?Number(v.slice(1))*f:v)));
+  const ids=list.filter(n=>group==='front'?ok(means(n)?.[0]):means(n)?.every(Number.isFinite));
+  const enough=group==="near"?ids.length===4:list.length===1?ids.length===1:ids.length>=list.length/2&&new Set(ids.map(n=>n[0])).size>=3;
+  const [h,c]=[0,1].map(k=>enough&&(!k||group!=="front")?avg(ids.map(n=>means(n)[k])):null);
+  const ocean=Object.keys(r.samples).filter(n=>n.startsWith('港湾'));
+  const dep=interp(r.cd),K=interp(r.K),trap=val('particles')*val('retain');
+  const hRow=shared[i],cRow=shared[i+R.length];
+  function residual(k,j){return (j?cRow:hRow).gap}
+  const H=residual('h',0),C=residual('c',1),q=m>'2015-10'&&ok(H,h)&&H>=0&&h>0?H/t/h:null;
+  const wall=off||m<='2015-10'?null:$('flow').value==='head'?(ok(head)&&head>=0?16.17408*head:null):val('flow');
+  const extra=wall==null?null:val('extra'),ref=wall==null?null:wall+extra;
+  const exportable=ok(dep)?dep*(1-trap):null,drainPct=ok(exportable)&&cRow.gross>0?100*exportable/cRow.gross:null;
+  const cs=ok(q,c)?q*t*c:null,comp=ok(ref,c)?ref*t*c:null;
+  return {m,days,rain:r.rain,ids:ids.join(' '),h,c,H,C,q,cs,ratio:ok(cs)&&C>0?cs/C*100:null,ref,comp,dep,K,settled:ok(dep)?dep*trap:null,sub,head,portH:hRow.gross,portCs:cRow.gross,rate:hRow.k,volume:hRow.vol,inH:hRow.out,inCs:cRow.out,drainH:interp(r.hd),nd:f,group,bg:val('bg'),stock:val('stock'),trap,wall,extra,exportable,drainPct,particles:val('particles'),retain:val('retain'),density:val('rho'),...mass(m),...joint(r,i,enough?ids:[],trap)}
+ })
+}
+const sum=(a,k)=>a.reduce((s,r)=>s+r[k],0);
+function draw(){
+ const i=+$('date').value,r=A[i];$('bar').value=i;
+ $('stage').textContent=phase(r.m)+'　／　'+(r.m>'2015-10'?'遮水壁閉合後':'閉合前・移行月');
+ $('cards').innerHTML=[['H-3 残差',r.H,'億Bq/月'],['等価地下水量',r.q,'m³/日'],['Cs 残差',r.C,'億Bq/月'],['逆算水量のCs',r.cs,'億Bq/月'],['Cs 説明比',r.ratio,'%'],['比較流量のCs',r.comp,'億Bq/月']].map(([k,v,u])=>'<div>'+k+'<b>'+fmt(v)+'</b><small>'+u+'</small></div>').join('');
+ $('warn').textContent=(i===A.length-1?'最新月は集計途中の可能性。 ':'')+(r.m<='2015-10'?'閉合後の月から逆算。':r.H<0?'H-3残差が負。仮定の確認が必要。':r.q==null?'港湾・排水路・水質等のデータ不足またはH-3がゼロ。':!(r.C>0)?'Cs残差が非正または欠測。説明比なし。':r.q>r.ref&&r.ref!=null?'逆算量が比較流量を超過。差のすべてを地下水に帰属できるか要検討。':'流量は収支上の等価値です。');
+ $('detail').textContent='代表濃度　H-3 '+fmt(r.h)+' ／ Cs-137 '+fmt(r.c)+' Bq/L　｜　比較流量 '+fmt(r.ref)+' m³/日　｜　採用孔 '+(r.ids||'なし');
+ $('sites').textContent='港湾流出 H-3 / Cs　'+fmt(r.portH)+' / '+fmt(r.portCs)+'　　排水路 H-3 / Cs　'+fmt(r.drainH)+' / '+fmt(r.dep)+'　　浄化水 H-3　'+fmt(r.sub)+' 億Bq/月';
+ const fy=+r.m.slice(0,4)-(r.m.slice(5)<'04'),b=annual[fy].filter(o=>o.m>'2015-10'&&ok(o.H,o.h)&&($('group').value==='front'||ok(o.C,o.c)));
+ const L=k=>b.reduce((s,o)=>s+o.days*o[k]/1e5,0),Q=L('h')>0&&sum(b,'H')>=0?sum(b,'H')/L('h'):null;
+ const full=b.length&&b.every(o=>ok(o.c,o.C)),TOT=full?sum(b,'C'):null;
+ const load=full&&ok(Q)?Q*L('c'):null, cp=full&&b.every(o=>ok(o.comp))?sum(b,'comp'):null;
+ $('year').textContent=fy+'年度　'+b.length+'/12か月　｜　等価量 '+fmt(Q)+' m³/日　｜　負のH-3残差 '+b.filter(o=>o.H<0).length+'か月　｜　Cs残差 '+fmt(TOT)+' 億Bq　｜　逆算量のCs '+fmt(load)+' 億Bq（'+fmt(TOT>0&&ok(load)?load/TOT*100:null)+'%）　｜　比較流量のCs '+fmt(cp)+' 億Bq（'+fmt(TOT>0&&ok(cp)?cp/TOT*100:null)+'%）';
+ if(full&&ok(cp)&&sum(b,'portCs')>0)$('year').textContent+='　／　比較流量のCsは港湾総流出推計の '+fmt(100*cp/sum(b,'portCs'))+'%';
+ drawExchange(r.m);drawSources(r,fy);jointView(r,fy);drawMass(r,fy);
+ const since=A.filter(o=>o.m<=(r.m)&&o.m>=(r.m>='2024-07'?'2024-07':'2015-05')&&ok(o.dep));
+ $('sed').textContent='浪江の月雨量 '+fmt(r.rain)+' mm。 当月の排水路Cs '+fmt(r.dep)+'（うちK '+fmt(r.K)+'）／ 仮想沈積 '+fmt(r.settled)+' 億Bq。'+(since.length?since[0].m+' から選択月までの収録 '+since.length+' か月で仮想沈積 '+fmt(sum(since,'settled'))+' 億Bq。':'');
+ const x=j=>75+960*j/(A.length-1);
+ let g='';
+ A.forEach((o,j)=>{if(o.m.endsWith('-01'))g+='<text x="'+x(j)+'" y="15" fill="#b7c6d5">'+o.m.slice(0,4)+'</text><path d="M'+x(j)+' 20V530" stroke="#243948"/>'});
+ for(const [m,label] of [['2015-04','港湾被覆'],['2015-10','閉合'],['2024-06','再被覆']]){
+  const u=x(A.findIndex(o=>o.m===m));g+='<path d="M'+u+' 20V530" stroke="#c9a8ef" stroke-dasharray="3 5"/><text x="'+u+'" y="539" fill="#c9a8ef" font-size="11">'+label+'</text>'
+ }
+ ;[[['q','逆算量 m³/日'],['ref','比較流量']],[['cs','逆算水量のCs 億Bq/月'],['C','正のCs残差'],['comp','比較流量のCs']],[['dep','排水路Cs 億Bq/月'],['K','K排水路'],['settled','仮想沈積']],[['ssTonnes','SS試算 t（4口共通月）'],['Ktonnes','K排水口 t'],['sedM3','仮想堆積 m³']]].forEach((lines,k)=>{
+  const top=46+k*125,hi=Math.max(1,...A.flatMap(o=>lines.map(([key])=>o[key]??0))),y=v=>top+92-90*Math.log1p(v)/Math.log1p(hi);
+  for(const v of [hi,Math.sqrt(hi+1)-1,0])g+='<text x="70" text-anchor="end" fill="#aabeca" font-size="12" y="'+y(v)+'">'+fmt(v)+'</text><path d="M75 '+y(v)+'h960" stroke="#324a58"/>';
+  lines.forEach(([key,name],l)=>{
+   let path='',gap=true;const color=['#49e0ce','#ffbd6c','#b3a3fe'][l];
+   A.forEach((o,j)=>{let v=o[key];if((['ssTonnes','sedM3'].includes(key)&&o.covered<4)||!ok(v)||v<0){gap=true;return}path+=(gap?'M':'L')+x(j)+' '+y(v);gap=false});
+   g+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="1.9"/><text x="'+(82+310*l)+'" y="'+(top-9)+'" fill="'+color+'">'+name+'　'+fmt(r[key])+'</text>';
+  })
+ });
+ $('plot').innerHTML=g+'<path d="M'+x(i)+' 20V527" stroke="#fff"/>';
+}
+function refresh(){
+ shared=massTable();bounds=[massTable(0,true),massTable(1,true)];
+ const std=$('xzone').selectedIndex===1&&val('xrate')===input.ex.rate&&val('nd')===.5&&$('xbg').value==='zero'&&!val('stock')&&!val('xpump')&&!val('retain');
+ $('basisNote').textContent=std?'共通基準　8区画 ／ 0.44/日 ／ ND半値 ／ 外海・在庫差・沈積補正なし':'条件変更中　広域・経路別・地下水逆算に反映';
+
+ compute();calculateSources();annual={};
+ A.forEach(o=>{const y=+o.m.slice(0,4)-(o.m.slice(5)<'04');(annual[y]??=[]).push(o)});
+ const rank=a=>a.map(v=>a.filter(x=>x<v).length+(a.filter(x=>x===v).length+1)/2-(a.length+1)/2);
+ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+ const corr=(a,b)=>{const x=rank(a),y=rank(b);return dot(x,y)/Math.sqrt(dot(x,x)*dot(y,y))};
+ $('rainTest').textContent='浪江月雨量とK排水路Cs流入量の順位相関（同月、工事中と最終月を除外）　'+[['2015-05','2023-09'],['2024-07',A.at(-2).m]].map(([lo,hi])=>{
+  const a=A.filter(o=>o.m>=lo&&o.m<=hi&&ok(o.rain,o.K));
+  return lo+'～'+hi+'　ρ '+corr(a.map(o=>o.rain),a.map(o=>o.K)).toFixed(2)+'（'+a.length+'か月、K合計 '+fmt(sum(a,'K'))+' 億Bq）'
+ }).join(' ／ ')+'。季節性・流量の影響を含み、土砂の移動量や由来を示す指標ではありません。';
+ $('table').innerHTML=Object.entries(annual).reverse().map(([y,b])=>{
+ const a=b.filter(o=>ok(o.q)&&($('group').value==='front'||ok(o.cs,o.C))),t=k=>a.length&&a.every(o=>ok(o[k]))?sum(a,k):null,v=a.every(o=>ok(o.comp))?t('comp'):null;
+ return '<tr onclick="goMonth(annual['+y+'].at(-1).m)"><td>'+y+'</td><td>'+a.length+' / '+b.length+'</td>'+[a.length?a.reduce((s,o)=>s+o.q*o.days,0)/t('days'):null,t('H'),t('C'),t('cs'),t('C')>0&&ok(t('cs'))?t('cs')/t('C')*100:null,v,v!=null&&t('C')>0?v/t('C')*100:null].map(n=>'<td>'+fmt(n)+'</td>').join('')+'</tr>'
+ }).join('');draw()
+}
+function goMonth(m){const i=R.findIndex(r=>r.m===m);if(i>=0){$('date').value=i;draw()}}
+R.forEach((r,i)=>$('date').add(new Option(r.m,i)));
+input.belt.forEach(n=>$('group').add(new Option('単孔 No.'+n,n)));
+$('stamp').textContent='港湾推計 '+input.stamp+' 作成 ／ '+R[0].m+' ～ '+R.at(-1).m+'　　No.1-6 除外 ｜ 濃度は同月の孔別平均、流量は仮説';
+$('bar').max=R.length-1;$('date').value=R.length-2;
+$('bar').oninput=()=>goMonth(R[+$('bar').value].m);$('date').onchange=draw;
+$('plot').onclick=e=>goMonth(R[Math.max(0,Math.min(R.length-1,Math.round(((e.clientX-$('plot').getBoundingClientRect().left)/$('plot').clientWidth*1060-75)/960*(R.length-1))))].m);
+document.querySelectorAll('.controls select').forEach(e=>e.onchange=refresh);
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[Object.keys(A[0]),...A.map(Object.values)].map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));a.download='shore-balance.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+$('bg').onchange=()=>{$('xbg').value=val('bg')?'outside':'zero';refresh()};
+$('standard').onclick=()=>{
+ for(const id of ['xrate','xzone','xbg','xpump','nd','stock','bg','retain','particles','xeff','flow','extra','remob','lowFlow']){
+  const e=$(id);if(e?.options)e.selectedIndex=Math.max(0,[...e.options].findIndex(x=>x.defaultSelected))
+ }
+ for(const id of ['oFlow','oCs','oH'])$(id).value='';
+ for(const key of routes)$('roof'+key).value='50';
+ refresh()
+};
+if(parent!==window&&window.frameElement&&parent.shoreApply){$('apply').hidden=false;$('apply').onclick=()=>parent.shoreApply(A[+$('date').value],results,labels,colorsM,$('which').selectedIndex)}
+refresh()
+</script></html>

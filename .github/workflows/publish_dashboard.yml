@@ -10,6 +10,11 @@ on:
     paths:
       - '*.py'
       - 'data/**'
+      - '*.html'
+      - '*.js'
+      - '*.css'
+      - 'hypotheses.csv'
+      - 'requirements.txt'
       - 'docs/robots.txt'
       - '.github/workflows/publish_dashboard.yml'
 
@@ -28,6 +33,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,29 +57,40 @@ jobs:
 
       - name: 1/6 Fetch seaside CSVs & drainage flow PDFs (falls back to data/ baseline if Akamai-blocked)
         run: |
-          python fetch_seaside.py || true
-          python fetch_drain_flow.py || true
-          python compute_port_leakage.py || true
+          mkdir -p cache
+          : > cache/refresh-errors.txt
+          python fetch_seaside.py || echo '海水・護岸' >> cache/refresh-errors.txt
+          python fetch_exchange.py || echo '潮位・風・取水' >> cache/refresh-errors.txt
+          python sediment.py || echo "底土" >> cache/refresh-errors.txt
+          python fetch_levels.py || echo "水位" >> cache/refresh-errors.txt
+          python fetch_water_points.py || echo "水質" >> cache/refresh-errors.txt
+          python fetch_drain_flow.py || echo "排水量" >> cache/refresh-errors.txt
+
 
       - name: 2/6 Fetch RO H-3, ALPS ratio, PCV/injection, MP dose (falls back to data/ if blocked)
-        run: python fetch_plant_ext.py || true
+        run: python fetch_plant_ext.py || echo "設備" >> cache/refresh-errors.txt
 
       - name: 3/6 Fetch NUCIA Fukushima Daiichi troubles & details
-        run: python fetch_nucia.py || true
+        run: python fetch_nucia.py || echo "NUCIA" >> cache/refresh-errors.txt
 
       - name: 4/6 Update accident baseline (workers OCR, mail, discharge, rain)
-        run: python update_accident_cloud.py || true
+        run: python update_accident_cloud.py || echo "事故データ" >> cache/refresh-errors.txt
 
       - name: 5/6 Fetch latest fish & seaweed PDFs (falls back to data/ if blocked)
-        run: python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)" || true
+        run: python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)" || echo "魚類" >> cache/refresh-errors.txt
 
       - name: 6/6 Build integrated dashboard HTML & verify completeness
         run: |
-          python build_integrated_dashboard.py --out docs/index.html
+          python build_site.py --out docs
+          test -s docs/Fukushima-1F-3D.html
+          test -s docs/shore.html
+          test -s docs/exchange-monthly.csv
+          test -s docs/Integrated-dashboard.html
+          test -s docs/water.html
           test -f docs/index.html
           test -f docs/robots.txt
           grep -q 'noindex, nofollow' docs/index.html
-          python -c "import json,re; h=open('docs/index.html',encoding='utf-8').read(); d=json.loads(re.search(r'const DATA = (\{.*?\});\n',h).group(1).replace('<\\/','</')); assert len(d['port_out']['rows'])>=14000, 'port_out missing'; assert len(d['seaside'])>=85, 'seaside missing'; assert len(d['plant_ext']['ro_h3']['dates'])>=350, 'ro_h3 missing'; assert len(d['plant_ext']['plant_params']['weeks'])>=700, 'plant missing'; assert len(d['nucia']['records'])>=500, 'nucia missing'; assert len(d['port_leakage']['monthly'])>=150, 'port_leakage missing'; print('DEPLOY VERIFIED OK:', len(d['seaside']), 'stations,', len(d['port_out']['rows']), 'port_out,', len(d['plant_ext']['ro_h3']['dates']), 'ro_h3,', len(d['port_leakage']['monthly']), 'leakage_months')"
+          python -c "import json,re; h=open('docs/Integrated-dashboard.html',encoding='utf-8').read(); d=json.loads(re.search(r'const DATA = (\{.*?\});\n',h).group(1).replace('<\\/','</')); assert len(d['port_out']['rows'])>=14000, 'port_out missing'; assert len(d['seaside'])>=85, 'seaside missing'; assert len(d['plant_ext']['ro_h3']['dates'])>=350, 'ro_h3 missing'; assert len(d['plant_ext']['plant_params']['weeks'])>=700, 'plant missing'; assert len(d['nucia']['records'])>=500, 'nucia missing'; assert len(d['port_leakage']['monthly'])>=150, 'port_leakage missing'; print('DEPLOY VERIFIED OK:', len(d['seaside']), 'stations,', len(d['port_out']['rows']), 'port_out,', len(d['plant_ext']['ro_h3']['dates']), 'ro_h3,', len(d['port_leakage']['monthly']), 'leakage_months')"
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

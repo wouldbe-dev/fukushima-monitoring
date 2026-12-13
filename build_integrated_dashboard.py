@@ -11,6 +11,7 @@
   Tab 6: 海藻類（H-3 / I-129 / Cs）
   Tab 7: 魚介類 H-3（距離帯別・放出前後比較）＆ Sr-90
 """
+import os
 import argparse
 import datetime as dt
 import json
@@ -116,6 +117,8 @@ def build_integrated_html(out_html: Path, accident_wb: str = "", fish_wb: str = 
         cpl.OUT_JSON.write_text(json.dumps(port_leakage, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         leak_p = cpl.OUT_JSON
     except Exception:
+        if os.environ.get("GITHUB_ACTIONS"):
+            raise
         port_leakage, leak_p = _load_ext("parsed_port_leakage.json")
     drain_flow_p = TOOL_DIR / "cache" / "parsed_drain_flow.json"
     if not drain_flow_p.exists():
@@ -187,6 +190,14 @@ def build_integrated_html(out_html: Path, accident_wb: str = "", fish_wb: str = 
         .replace("__PAYLOAD_JSON__", json_str)
 
     out_html.parent.mkdir(parents=True, exist_ok=True)
+    from build_water_points import build_water_points
+    build_water_points(out_html.with_name("water.html"), seaside_raw)
+    if out_html.with_name("Fukushima-1F-3D.html").is_file():
+        from attach_water import attach
+        attach(out_html.with_name("Fukushima-1F-3D.html"),out_html.with_name("water.html"))
+        full_html = full_html.replace('id="waterExplorer"', 'href="./Fukushima-1F-3D.html" target="_blank" style="color:inherit" rel="noopener">地下構造3D ↗</a><a id="waterExplorer"', 1)
+    from shore import install
+    full_html=install(full_html,out_html.with_name("water.html"),False)
     out_html.write_text(full_html, encoding="utf-8")
     return out_html
 
@@ -565,6 +576,7 @@ tr.trb-selected td { background: #eff6ff !important; }
 <header>
   <div class="head-top">
     <h1>福島第一原子力発電所 統合モニタリング ダッシュボード</h1>
+    <a id="waterExplorer" style="background:#156763;color:white;border-radius:6px;padding:7px 12px;white-space:nowrap;text-decoration:none" href="./water.html" target="_blank" rel="noopener">水質・水位の比較 ↗</a>
     <div class="head-meta" id="headMeta"></div>
   </div>
   <nav class="tabs">
@@ -684,6 +696,7 @@ tr.trb-selected td { background: #eff6ff !important; }
 
   <!-- TAB 0B: PORT LEAKAGE ESTIMATION & REVERSE PATHWAY ATTRIBUTION -->
   <section id="tab-port_leakage" class="panel">
+    <div class="ref-basis">港湾8区画・0.44/日 ｜ 図の上下端はNDを0・検出限界とした比較。半値の基準値、外海補正、経路別の試算は共通画面で確認できます。<button onclick="showShore(true)">共通収支を開く</button></div>
     <!-- Unified Top Control Bar -->
     <div class="leak-toolbar">
       <div class="leak-bar-row">

@@ -392,7 +392,9 @@ def compute_all() -> dict:
                 }
 
                 # --- 逆算：その他経路（護岸地下水浸透・海底土再懸濁・未確認経路等） ---
-                sub_val = (subdrain_h3.get(ym) or 0.0) if nuc == "H-3" else 0.0
+                if nuc == "H-3" and ym not in subdrain_h3:
+                    continue  # missing treated-water load is unknown
+                sub_val = subdrain_h3[ym] if nuc == "H-3" else 0.0
                 known_max = dm["in_max"] + sub_val
                 known_min = dm["in_min"] + sub_val
                 oth = {"known_max": r3(known_max), "known_min": r3(known_min)}

@@ -1,0 +1,117 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>福島第一 ｜ 水質・水位の時系列</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:18px;max-width:1380px;background:#0b1926;color:#dfedf7;font:14px/1.55 "Yu Gothic UI",sans-serif}button,input,select{font:inherit;background:#162e42;border:1px solid #3a5469;color:inherit;border-radius:6px;padding:6px 9px;max-width:100%}button,select,summary{cursor:pointer}button:hover,button.on{background:#126968;border-color:#64d6bc}h1{font-size:22px;margin:0}h2{font-size:15px;margin:5px 0}a,b,summary{color:#8ee1d3}.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:7px 0}.space{margin-left:auto}main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:15px;margin:14px 0}aside,section{background:#102336;padding:13px;border:1px solid #283f51;border-radius:10px}aside input,aside select{width:100%;margin:3px 0}#list{overflow:auto;max-height:580px}#list label{display:block;padding:6px;border-bottom:1px solid #243c51;cursor:pointer;overflow-wrap:anywhere}#list input{width:auto;accent-color:#54cfb0}small,p{font-size:12px;color:#b7cbd9;margin:5px 0}small{display:block}svg{width:100%;background:#091b2a;border-radius:6px;display:block}table{width:100%;text-align:left;font-size:12px;border-collapse:collapse}td,th{padding:5px 7px;border-bottom:1px solid #2a4256}th{background:#1a374d;position:sticky;top:0}#raw{max-height:235px;overflow:auto}#plot{overflow:auto}#plot svg{min-width:600px}#legend button{font-size:12px;text-align:left}#note{color:#f6d293}#data td:last-child{white-space:nowrap} @media(max-width:820px){body{padding:9px}main{display:block}#list{max-height:150px}section{margin-top:8px}}
+</style>
+<div class="row"><h1>福島第一　水質・水位の時系列</h1><small id="stats"></small><button class="space" id="save">表示データをCSV保存</button></div>
+<div class="row" id="modes"><button>濃度・水質</button><button>水位 T.P.</button><button>旧水位 O.P.</button></div>
+<div class="row" id="sets"></div>
+<div id="picked" hidden style="padding:9px;background:#193e50;border-radius:8px"></div><main><aside><div class="row"><b>比較地点（最大6系列）</b><button class="space" id="clear">解除</button></div><input type="search" placeholder="地点名・番号を検索" aria-label="地点名" id="search"><select id="group" aria-label="分類"></select><div id="list"></div></aside>
+<section><div class="row"><select id="metric" aria-label="測定項目"></select><button id="log">対数</button><button id="all">全期間</button><button id="fall">2026年秋</button></div>
+<div class="row"><input type="date" id="start" aria-label="開始日">〜<input type="date" id="end" aria-label="終了日"></div>
+<div class="row" id="legend"></div><p id="note"></p><div id="plot"></div><div id="aligned"></div><p id="hint"></p>
+<div class="row"><h2 id="count"></h2><button class="space" id="prev">前へ</button><span id="page"></span><button id="next">次へ</button></div>
+<div id="raw"><table><thead><tr><th>日付</th><th>地点</th><th id="unit"></th><th>資料</th></tr></thead><tbody id="data"></tbody></table></div>
+</section></main>
+<details open><summary>収録範囲と読み方</summary>
+<p>「護岸履歴」「港湾」「排水路」は統合ダッシュボードの集計系列です。「護岸原表」は別途取得した東電の定例分析で、期間が重複します。平均や合算には使わず、相違時は原表を確認してください。トンネルAと立坑Cは別地点です。欠測はゼロにせず、試料日で表示します。日付が重なる記録は個別に掲載します。</p>
+<p>放射能はBq/Lに換算。Clは塩素等の公表値を報告単位別に収録。▽は検出限界未満で、記号の位置は上限です。対数では0以下を表のみに表示。線は近接する点の視覚的な補助で、欠測補完や地下水の流向を示しません。</p>
+<p>「図読」は東電の平均水位図から各月15日付近を概読した値。月平均・当日実測ではなく、重なりや線幅による誤差があります。建屋平均は床面露出建屋を除き、各号機の水位を示しません。O.P.は2015年2〜8月の別基準。T.P.との直接比較はできません。</p>
+<p>追加分析の最終更新　原表更新情報。水位は固定資料です。O.P. 図読は2015年9月〜2016年12月の東電図から週ごとの位置で読み取れた概算です。個別実測日とは異なります。<a target="_blank" href="https://www.tepco.co.jp/decommission/data/daily_analysis/">東電 日々の分析結果</a> ／ <a target="_blank" href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2026/d261126_15-j.pdf#page=3">建屋周囲の水位図</a> ／ <a target="_blank" href="https://www.tepco.co.jp/nu/fukushima-np/f1/sub_drain/index-j.html">サブドレン旧記録</a></p></details>
+<script>
+const [urls,D]=/*PAYLOAD*/, $=s=>document.getElementById(s),keys=Object.keys(D).sort((a,b)=>a.localeCompare(b,'ja',{numeric:true})),colors=['#6ce4cd','#ffc477','#9bbaff','#f99fbd','#d2a6ff','#e0ec79'];
+const metrics=['Cs-137','全β','Sr-90','H-3','Cs-134','Cl mg/L','導電率 μS/cm','SS mg/L','Cl ppm'],cat=n=>n.split('｜')[0],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),opt=(el,s,v)=>el.add(new Option(s,v));
+let mode=0,pick=[],available=[],page=0,records=[],log=true;
+const groups=[['建屋と護岸','1・2号機間','2号機 立坑C','地下水ドレン','海水・排水路'],['周辺平均・概読','処理施設週報'],['サブドレン旧記録','立坑C周辺の水位図']];
+function preset(i){
+ $('picked').hidden=true;
+ const patterns=[[/^建屋｜[12]号機原子炉/,/^護岸原表｜No[.]1-(6|11|12)$/],[/^改修ウェル｜1,2/,/^護岸原表｜No[.]1-(6|11|12)$/, /^地下水ドレン｜観測井 A$/],[/トレンチ 立坑C$/,/^護岸履歴.*No[.]1-(6|11|12)$/],[/^地下水ドレン｜(観測井|揚水井) [ABC]$/],[/^港湾.*取水口内[南北]側|^排水路.*K排水/]];
+ pick=available.filter(n=>mode===0?patterns[i].some(p=>p.test(n)):mode===1?n.includes('図読')===(i===0):i===1?n.includes('図読'):/No[.](1|2|25|26|27)$/.test(n)).slice(0,6);
+ $('group').value='';$('search').value='';$('metric').selectedIndex=0;
+ if(!mode&&i<2){$('start').value='2026-09-01';$('end').value='2026-11-30'}else if(!mode&&i===2){$('start').value='2016-01-01';$('end').value='2017-03-31'}else $('start').value=$('end').value='';
+ list();draw()
+}
+function change(m){
+ $('picked').hidden=true;
+ mode=m;log=!m;available=keys.filter(n=>m===0?!n.startsWith('水位'):n.startsWith(m===1?'水位 T.P.':'水位 O.P.'));
+ [...$('modes').children].forEach((b,i)=>b.classList.toggle('on',i===mode));
+ $('group').replaceChildren();opt($('group'),'全分類','');for(const g of new Set(available.map(cat)))opt($('group'),g,g);
+ $('metric').replaceChildren();(mode?['水位 m']:metrics).forEach((n,i)=>opt($('metric'),n,i));$('log').hidden=$('fall').hidden=!!mode;
+ $('sets').replaceChildren();groups[m].forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=()=>preset(i);$('sets').append(b)});preset(0)
+}
+function list(){
+ const search=$('search').value.normalize('NFKC').toLowerCase(),filter=$('group').value;
+ $('list').replaceChildren();
+ for(const n of available){
+ if(filter&&filter!==cat(n)||!n.toLowerCase().includes(search))continue;
+ const el=document.createElement('label'),check=document.createElement('input'),a=D[n];check.type='checkbox';check.checked=pick.includes(n);
+ check.onchange=()=>{if(check.checked&&pick.length>=6){check.checked=false;$('note').textContent='6系列までです。上の凡例から1系列を解除してください。';return}
+ pick=check.checked?[...pick,n]:pick.filter(x=>x!==n);draw()};
+ el.append(check,' '+n);let sub=document.createElement('small');sub.textContent=a[0][0]+' 〜 '+a.at(-1)[0];el.append(sub);$('list').append(el)
+ }}
+function table(){
+ const pages=Math.max(1,Math.ceil(records.length/60));$('page').textContent=(page+1)+' / '+pages;$('prev').disabled=!page;$('next').disabled=page+1>=pages;
+ $('data').innerHTML=records.slice(page*60,page*60+60).map(([d,j,v,u])=>'<tr><td>'+d+'</td><td style="color:'+colors[j]+'">'+esc(pick[j])+'</td><td>'+esc(v)+'</td><td><a href="'+urls[u]+'" target="_blank" rel="noopener">'+(u===urls.length-1?'資料一覧':'原表')+'</a></td></tr>').join('');$('raw').scrollTop=0
+}
+function draw(){
+ $('aligned').replaceChildren();
+ const k=+$('metric').value,lo=$('start').value,hi=$('end').value,unit=mode?'水位 m':metrics[k]+(k<5?' Bq/L':'');
+ $('unit').textContent=unit;$('log').textContent=log?'縦軸　対数':'縦軸　線形';$('legend').replaceChildren();records=[];page=0;
+ pick.forEach((n,j)=>{
+ let count=0;
+ for(const r of D[n])if(r[2+k]!=null&&(!lo||r[0]>=lo)&&(!hi||r[0]<=hi)){records.push([r[0],j,r[2+k],r[1]]);count++}
+ let b=document.createElement('button');b.style.color=colors[j];b.textContent=n+'  '+count+'件 ×';b.onclick=()=>{pick.splice(j,1);list();draw()};$('legend').append(b)
+ });
+ records.sort((a,b)=>b[0].localeCompare(a[0]));$('count').textContent=unit+'　'+records.length.toLocaleString()+'件';table();
+ $('note').textContent=mode===1?'図読は月中付近の概算。個別の水位差ではありません。':mode===2?'O.P.基準の旧記録。現在の水位ではありません。':pick.some(n=>n.includes('立坑C'))?'立坑Cの分析期間は2016年1月〜2017年2月。トンネルAの値ではありません。':'▽ 検出限界未満　　凡例を押すと系列を解除';
+ const V=x=>Number(String(x).replace(/^[＜<]/,'')),valid=records.filter(r=>isFinite(V(r[2]))&&(!log||V(r[2])>0)),dates=valid.map(r=>Date.parse(r[0])),vs=valid.map(r=>log?Math.log10(V(r[2])):V(r[2]));
+ if(!valid.length){$('plot').textContent='該当データがありません。地点・測定項目を選ぶか「全期間」をお試しください。';$('hint').textContent='';return}
+ let l=Date.parse(lo)||Math.min(...dates),h=Date.parse(hi)||Math.max(...dates);if(h<=l){l-=86400000;h+=86400000}
+ let a=Math.min(...vs),b=Math.max(...vs);if(log){a=Math.floor(a);b=Math.ceil(b)}if(a===b){a-=.5;b+=.5}
+ const X=t=>82+770*(t-l)/(h-l),Y=v=>268-245*(v-a)/(b-a),text=(x,y,v,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="#bbcfde" font-size="12">'+v+'</text>';
+ let svg='';
+ for(let i=0;i<=5;i++){const v=a+(b-a)*i/5,t=l+(h-l)*i/5;svg+='<path stroke="#254055" d="M82 '+Y(v)+'H852"/>'+text(74,Y(v)+4,log?(10**v).toPrecision(2):Number(v.toPrecision(4)),'end')+text(X(t),295,new Date(t).toISOString().slice(0,10))}
+ const last={};valid.forEach(([d,j,v],i)=>{const x=X(dates[i]),y=Y(vs[i]),nd=typeof v==='string',p=last[j],c=colors[j];
+ if(!nd&&p&&p[2]-dates[i]<(mode===1?48:10)*86400000)svg+='<path stroke="'+c+'" opacity=".57" d="M'+p[0]+' '+p[1]+'L'+x+' '+y+'"/>';
+ last[j]=nd?null:[x,y,dates[i]];
+ svg+=(nd?'<path fill="none" stroke="'+c+'" d="M'+x+' '+(y+4)+'l-4 -7h8Z">':'<circle fill="'+c+'" cx="'+x+'" cy="'+y+'" r="2.9">')+'<title>'+esc(pick[j]+'  '+d+'  '+v)+'</title>'+(nd?'</path>':'</circle>')});
+ if(!mode){
+ const lev=keys.filter(n=>n.startsWith('水位 T.P. 図読')),lines=lev.map(n=>D[n].filter(r=>Date.parse(r[0])>=l&&Date.parse(r[0])<=h));
+ if(lines.some(arr=>arr.length)){
+ let v='<div style="font-size:12px;margin-top:7px">同じ期間の水位（T.P. m・月中付近の概読）　'+lev.map((n,i)=>'<span style="color:'+colors[i]+'">'+n.split('｜')[1]+'</span>').join(' ／ ')+'</div>';
+ let g='';const H=y=>94-y*17;
+ for(const z of [-3,0,2,4])g+='<path stroke="#355168" d="M82 '+H(z)+'H852"/>'+text(73,H(z)+4,z,'end');
+ lines.forEach((arr,i)=>{let old;for(const [d,u,y] of arr){
+ const t=Date.parse(d),x=X(t);
+ if(old&&t-old[0]<40*86400000)g+='<path stroke="'+colors[i]+'" fill="none" d="M'+X(old[0])+' '+H(old[1])+'L'+x+' '+H(y)+'"/>';
+ g+='<circle cx="'+x+'" cy="'+H(y)+'" r="3" fill="'+colors[i]+'"><title>'+d.slice(0,7)+' '+lev[i]+' 約'+y+' m</title></circle>';old=[t,y]}});
+ $('aligned').innerHTML=v+'<div style="overflow:auto"><svg style="min-width:600px" viewBox="0 0 900 160">'+g+'</svg></div>'
+ }}
+ $('plot').innerHTML='<svg viewBox="0 0 900 312">'+svg+'</svg>';$('hint').textContent='点にカーソルを合わせると日付と値を表示。資料は下表から開けます。'
+}
+$('stats').textContent=keys.length+'系列 ｜ 濃度と水位は別表示';
+[...$('modes').children].forEach((b,i)=>b.onclick=()=>change(i));
+$('search').oninput=$('group').onchange=list;$('metric').onchange=$('start').onchange=$('end').onchange=draw;
+$('log').onclick=()=>{log=!log;draw()};$('clear').onclick=()=>{pick=[];list();draw()};$('all').onclick=()=>{$('start').value=$('end').value='';draw()};$('fall').onclick=()=>{$('start').value='2026-09-01';$('end').value='2026-11-30';draw()};
+$('prev').onclick=()=>{page--;table()};$('next').onclick=()=>{page++;table()};
+$('save').onclick=()=>{const csv=[['日付','地点','項目と単位','値','出典'],...records.map(([d,j,v,u])=>[d,pick[j],$('unit').textContent,v,urls[u]])].map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='water-points.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+function showSite(site){
+ const water=site.levels.filter(n=>D[n]), chemistry=site.keys.filter(n=>D[n]);
+ function show(level){
+  change(level?2:0);
+  pick=level?water:chemistry.slice(0,6);
+  $('search').value=site.name.replace(/^SD /,'No.').replace(/^旧 /,'');
+  $('start').value=$('end').value='';
+  if(!level){
+   const idx=metrics.findIndex((_,i)=>pick.some(n=>D[n].some(t=>t[i+2]!=null)));
+   $('metric').selectedIndex=Math.max(0,idx)
+  }
+  $('picked').hidden=false;
+  $('picked').innerHTML='<b>'+esc(site.name)+'</b>　'+esc(site.desc)+'　<a target="_blank" rel="noopener" href="'+site.url+'">位置・資料</a>　'+(site.extra?'<a target="_blank" rel="noopener" href="'+site.extra+'">採水位置の根拠</a>　':'')+(water.length&&chemistry.length?'<button id="swap">'+(level?'濃度に戻る':'この地点の旧水位')+'</button>':water.length?'旧水位のみ':'個別水位は未収録。下段の水位は周辺の参考値です。');
+  if($('swap'))$('swap').onclick=()=>show(!level);
+  list();draw();window.scrollTo(0,0)
+ }
+ show(!chemistry.length&&water.length>0)
+}
+change(0)
+</script></html>

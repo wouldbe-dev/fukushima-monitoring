@@ -16,6 +16,12 @@ if (-not $OutHtml) { $OutHtml = Join-Path $PSScriptRoot "output\fukushima_integr
 Write-Host "=== 1/5 海側サンプリングポイント・排水路確定流量最新化 ==="
 $seaArgs = @((Join-Path $PSScriptRoot "fetch_seaside.py"))
 if ($Offline) { $seaArgs += "--offline" }
+if (-not $Offline) {
+    & python (Join-Path $PSScriptRoot "sediment.py")
+    & python (Join-Path $PSScriptRoot "fetch_levels.py")
+    & python (Join-Path $PSScriptRoot "fetch_water_points.py")
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Water refresh failed. Using stored data." }
+}
 & python @seaArgs
 if ($LASTEXITCODE -ne 0) { throw "海側データの取得でエラーが発生しました。" }
 $flArgs = @((Join-Path $PSScriptRoot "fetch_drain_flow.py"))

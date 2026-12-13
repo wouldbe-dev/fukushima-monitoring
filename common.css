@@ -1,0 +1,24 @@
+/* Common palette, type and controls. Charts retain their own data encodings. */
+:root{--ink:#123542;--teal:#086b64;--deep:#102d39;--sea:#54d5c0;--bg:#f1f5f6;--text:#193743;--accent:#086b64;--accent-soft:#e1f2ee;--border:#cddfe3;--radius:10px;--mint:#70dfcb}
+body,button,input,select,textarea{font-family:"Yu Gothic UI",Meiryo,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,select,input:not([type=range]):not([type=checkbox]):not([type=radio]),.btn{border-radius:7px;accent-color:var(--teal)}
+button,select{min-height:32px}
+:focus-visible{outline:3px solid #e89b33;outline-offset:2px}
+h1,h2,h3{letter-spacing:.025em}
+body[data-page=dashboard] header,body[data-page=viewer]>header{background:var(--deep);color:white}
+body[data-page=dashboard] .head-top{flex-wrap:wrap;gap:8px}
+body[data-page=dashboard] .head-top h1{font-size:18px;line-height:1.5}
+body[data-page=dashboard] .tab-btn.active{background:#d9f4ef;color:#124e49}
+body:is([data-page=shore],[data-page=water],[data-page=viewer]){background:#0b202b;color:#edf6fa;--line:#30505c;--dim:#b1cbd2;--mint:var(--sea)}
+body:is([data-page=shore],[data-page=water]) :is(section,details,aside,.cards div){background:#102d39;border-color:#325461;border-radius:10px}
+body[data-page=viewer] aside{background:#102d39}
+body:is([data-page=shore],[data-page=water]) h1{font-size:20px}
+body:is([data-page=shore],[data-page=water],[data-page=viewer]) h2{color:#94e2d6}
+body:is([data-page=shore],[data-page=water],[data-page=viewer]) :is(button,select,input[type=search]){background:#193f4c;border-color:#466d79;color:#edf7f7}
+body:is([data-page=shore],[data-page=water],[data-page=viewer]) button:is(.on,:hover){background:#12685f;color:#fff;border-color:#7bdacb}
+body:is([data-page=shore],[data-page=water]) th{background:#163c49;color:#a6d8db}
+body:is([data-page=shore],[data-page=water]) :is(td,th){border-color:#2b5060}
+#basis,.ref-basis{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:8px;border:1px solid #407174;margin:12px 0;background:#103e4b;color:white;font-size:13px}
+#basis a,.ref-basis a{color:#92ecdc}
+#basis button{background:#086b64}
+@media(max-width:780px){body[data-page=dashboard] .head-top h1{font-size:15px}body[data-page=dashboard] .head-meta{white-space:normal}}

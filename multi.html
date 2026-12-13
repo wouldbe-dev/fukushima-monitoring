@@ -1,0 +1,28 @@
+<section id="many">
+<header><h2>複数経路の寄与 ｜ 港湾経由の月別収支</h2><button id="multiCsv">経路別 CSV ↓</button></header>
+<p>排水口の負荷を一度だけ算入し、低流量時の水質から基底流分を推定。屋根・地表の内訳、遮水壁の範囲外からの直接流入、再懸濁は仮定です。単位は億Bq。</p>
+<div class="controls">
+<label>グラフと内訳<select id="which"><option>Cs-137</option><option>H-3</option></select></label>
+<label>基底流の目安<select id="lowFlow"><option value="10">年間流量の下位10%</option><option value="25" selected>下位25%</option><option value="40">下位40%</option></select></label>
+<label>堆積Csの月間再放出率<select id="remob"><option value="0">未加算</option><option value=".001">0.1%</option><option value=".01">1%</option><option value=".05">5%</option></select></label>
+<label>範囲外から直接 m³/日<input id="oFlow" type="number" min="0" placeholder="未設定"></label>
+<label>同 Cs-137 Bq/L<input id="oCs" type="number" min="0" placeholder="未設定"></label>
+<label>同 H-3 Bq/L<input id="oH" type="number" min="0" placeholder="未設定"></label>
+</div>
+<style>#many input[type=number]{display:block;width:107px;background:#173648;color:white;padding:8px;border:1px solid #487181;border-radius:5px}#many small{display:block}#many th{white-space:nowrap}#many .key{border-left:4px solid;padding-left:7px}#many label input::placeholder{color:#b6c7d5}</style>
+<div id="roofControls" class="controls"></div>
+<small>低流量分を除いた残りのうち屋根に配分する割合。初期値50%は等分の例で、0〜100%が未識別。各核種に同じ配分を仮定します。</small>
+<p id="coverage" style="color:#ffcd84"></p>
+<div class="scroll"><table><thead><tr><th>当月 排水路</th><th>日数 / 採用分析日</th><th>出口負荷</th><th>屋根</th><th>地表</th><th>基底流</th><th>未分離</th></tr></thead><tbody id="channelRows"></tbody></table></div>
+<h2>排水路ごとの年度比較 ｜ 沈積控除前</h2>
+<div class="scroll"><table><thead><tr><th>系統</th><th>共通月</th><th>屋根</th><th>地表</th><th>基底流</th><th>基底流比</th><th>下位10・25・40%での幅</th></tr></thead><tbody id="sensitivity"></tbody></table></div>
+<p id="studyCheck"></p>
+<div class="scroll"><svg id="multiChart" viewBox="0 0 1000 225"></svg></div>
+<small>全収録月の負荷を表示。白線は港湾総流出推計、積み上げは供給量。クリックで移動。欠測は空白です。</small>
+<div class="scroll"><table><thead><tr><th>海水への供給</th><th>月間</th><th>対総流出</th><th id="fyName">年度</th><th>対総流出</th></tr></thead><tbody id="componentRows"></tbody></table></div>
+<p id="fitNote"></p><p id="independent"></p>
+<details><summary>配分方法・二重計上の防止・解釈</summary>
+<p><a href="https://doi.org/10.1016/j.watres.2025.124464" target="_blank">Water Research 原著</a>と<a href="https://www.tsukuba.ac.jp/journal/biology-environment/20250910070000.html" target="_blank">筑波大学の解説</a>を参考にした簡易試算。原著のトレーサー分離の再現ではありません。各排水路の暦年の日平均流量の分位点をQ₀、正の低流量日に割り当てた重複なし分析日濃度の中央値をC₀とし、日別の基底流負荷を min(Q×C, min(Q,Q₀)×C₀) とします。年30流量日・低流量の分析3日未満なら未分離。Csは同日、H-3は既存集計と同様に月内最近接を利用し、月内の比率を既存負荷へ適用します。暦年途中は分位点が変動します。雨水由来の屋根と地表を再度足しません。Cは旧記録です。</p>
+<p>Csは各成分から仮想沈積分を比例控除。2015年5月以降の収録月の仮想沈積分だけを追跡し、前月末の在庫に月間率を掛けた正味再放出を加算。半減期30.05年で減衰し、2024年6月末に既存層を隔離したと仮定。欠測月の新規沈積・事故初期の在庫は不明。H-3の底土由来負荷は未計上です。</p>
+<p>範囲外には排水路・浄化水を経由せず直接港湾に入る地下水だけを設定。流量×濃度×日数÷10万。壁体・壁下は上部と下部の比較条件が有効で、代表濃度のある月のみ加算。逆算量は使いません。未設定は未知のまま供給計から外します。外海戻り・水中在庫補正を選ぶと差額のみ補正し、分母は港湾総流出推計に固定。差額のマイナスは過剰、プラスは未説明。港湾外への直接排水・ALPS処理水放出は対象外。下の2核種検査は独立した単一水源仮説です。</p></details>
+</section>

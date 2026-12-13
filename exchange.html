@@ -1,0 +1,31 @@
+<details id="wide" open><summary>広域3D　｜　5・6号機、専用港、港外と海水交換</summary>
+<style>
+#wide{background:#0b202e}#wide label{color:#c2d7df;font-size:12px}#wide canvas{width:100%;touch-action:none;display:block;border-radius:7px;cursor:grab}#wide canvas:active{cursor:grabbing}#wide .xgrid{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(265px,1fr);gap:14px}#wide h3{margin:10px 0;color:#82ddcf}#wide aside{padding:12px;background:#102d3e;border-radius:7px}#wide .xflex{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}#wide .gold{color:#ffcd80}#wide button{padding:6px 10px}#wide .xline{height:8px;border-radius:8px;background:linear-gradient(90deg,#4b91de,#50ddd2,#ffc256,#ff7878)}@media(max-width:850px){#wide .xgrid{grid-template-columns:100%}}
+</style>
+<header><div class="xflex"><button id="xprev">◀ 前月</button><b id="xmonth"></b><button id="xnext">翌月 ▶</button><select id="xn" aria-label="広域核種"><option>H-3</option><option>Cs-137</option></select><button id="xreset">視点を戻す</button></div><small>ドラッグで回転・傾斜　／　柱を選ぶと月別推移</small></header>
+<div class="xgrid"><div><canvas id="xmap" width="1440" height="820" aria-label="港湾広域立体模式図"></canvas>
+<div class="xline"></div><header id="xlegend"></header><small>添付の観測点図を基にした配置模式図。立体柱の高さと色は月平均濃度の対数表示。白い輪は全件未検出、灰色の点は欠測。海底地形や水深方向の濃度を示すものではありません。</small></div>
+<aside><select id="xsite" aria-label="観測地点" style="max-width:100%"></select><div id="xsiteinfo"></div><canvas id="xseries" width="600" height="245"></canvas><small>2014年〜　線は月平均、帯は検出限界未満を0〜上限とした幅。クリックで月を移動。</small><h3>当月の観測</h3><div id="xweather"></div></aside></div>
+<details><summary id="xeTitle">港湾口 H-3 と放出期間</summary>
+<p>放出日程の前後14日から他の放出期間を除き、期間内と比較。期間を選ぶと開始月に移動。日付単位のため初日と最終日は稼働時間外も含みます。前後の比較日が他の回と重なることがあります。濃度差が生じても流向や発生源は決まりません。</p>
+<div class="scroll"><table><thead><tr><th>放出期間</th><th>期間内 件数</th><th>平均 Bq/L</th><th>前後 件数</th><th>平均 Bq/L</th><th>差の範囲 Bq/L</th></tr></thead><tbody id="xeBody"></tbody></table></div></details>
+<h3>海水交換と収支の再計算</h3>
+<div class="xflex">
+<label>実効交換率 k /日<select id="xrate"><option value=".44">従来の 0.44</option><option value=".2">0.20</option><option value=".3">0.30</option><option value=".6">0.60</option><option value="t">潮位連動</option><option value="w">潮位＋風速連動</option></select></label>
+<label>潮位分の有効割合<select id="xeff"><option>1</option><option>0.75</option><option>0.5</option><option>0.25</option></select></label>
+<label>取水の港内寄与仮定<select id="xpump"><option value="0">0%</option><option value=".05">5%</option><option value=".25">25%</option></select></label>
+<label>流入水の濃度<select id="xbg"><option value="outside">港外3点</option><option value="pair">中央と同日・港外</option><option value="zero" selected>0（比較）</option><option value="low">H-3 0.2 ／ Cs 0.005</option><option value="high">H-3 0.5 ／ Cs 0.01</option></select></label>
+<label>集計範囲<select id="xzone"><option>2023年8月から5・6号機側を除外</option><option selected>従来の8区画</option></select></label>
+<button id="xcsv">検証 CSV ↓</button></div>
+<div id="xpanel" class="cards"></div><p id="xnote" class="gold"></p>
+<div class="scroll"><table><thead><tr><th>億Bq</th><th>月数</th><th>交換流出</th><th>流入控除後</th><th>在庫差</th><th>必要な正味供給</th><th>既知供給（沈積控除後）</th><th>差額</th></tr></thead><tbody id="xrows"></tbody></table></div>
+<p class="note">上の検出限界設定を共用。条件は経路別収支と地下水逆算にも共通。交換率の学習・検証表は独立。差額には沈降、再懸濁、計測・境界の誤差も含みます。負の値は丸めずに表示。</p>
+<h3>H-3 で検証　｜　どの交換率まで区別できるか</h3>
+<div class="xflex"><select id="xfit" aria-label="当てはめの方法"><option value="1">NDを区間として扱う</option><option value="0">NDを半分に置換</option></select><span id="xfitmsg"></span></div>
+<div class="scroll"><table><thead><tr><th>比較条件</th><th>k の候補 /日</th><th>同程度の範囲</th><th>追加供給 億Bq/日</th><th>学習誤差</th><th>検証誤差 Bq/L</th></tr></thead><tbody id="xfitrows"></tbody></table></div>
+<details><summary>前提・データの出典と限界</summary>
+<p>小名浜の毎時潮位の下げ幅を日別に合計し、面積25.4万m²と容積146.97万m³で換算。区画を除く場合は面積も容積に比例と仮定。1日24差分が揃う日を使用、欠測が月2日以内なら有効日の平均で補完。これは再流入や波浪を除いた潮位変動の指標です。風速連動は浪江の日平均風速が2 m/sから1 m/s増すごとに10%増、下限0.5倍の仮説。取水はポンプ毎時値の合算、欠測日は不明。港内寄与を設定した場合は観測分だけを加えます。</p>
+<p>月内各地点を単純平均し、港内は従来の区画容積で加重。5・6号機側6.10万m³の除外は境界感度の試算。港外は北東・東・南東のうち2点以上の等重み。月の正味交換量は k × 日数 × 容積 × 濃度差。月平均在庫の前月差で変化を近似し、境界切替月は差を計算しません。排水路は既存の月換算値、学習時は最大観測日数が月の半分未満の場合を除外。放射壊変・粒子移動の個別補正なし。</p>
+<p>検証表は独立計算。2023年9月〜2025年3月で調整、2025年4月から収録最終月の前月までを検証。日ごとに dC/dt = 負荷/V − k(C−外海) を解き、日始・日末の平均を月平均に集計。前月平均を初期値とし、月内一定の既知負荷に非負の一定追加負荷を加えて同時推定。潮位連動の k は0.23/日を基準に日別変動。風の欠測は補正なし。誤差は予測と観測の区間間距離の二乗平均平方根。区間が重なる場合は0。0.03〜0.80/日を0.01刻みで比較し、最小誤差＋0.05 Bq/L以内の両端を表示。信頼区間ではありません。同率なら最小の候補を表示。一定負荷は地下水量を意味しません。</p>
+<p><a target="_blank" href="https://www.data.jma.go.jp/kaiyou/db/tide/genbo/genbo.php?stn=ON&year=2025&month=1">気象庁 小名浜</a>　<a target="_blank" href="https://www.data.jma.go.jp/stats/etrn/view/daily_a1.php?prec_no=36&block_no=0295&year=2025&month=9&day=&view=p1">気象庁 浪江</a>　<a target="_blank" href="https://www.tepco.co.jp/decommission/data/alpsrtmonitoring/index-j.html">東電 ポンプ</a>　<a target="_blank" href="https://www.tepco.co.jp/decommission/information/committee/examination/pdf/2022/220411_02-j.pdf#page=96">取水区域</a>　<a href="https://bg.copernicus.org/articles/10/6107/2013/" target="_blank">Kanda 2013</a></p>
+</details></details>

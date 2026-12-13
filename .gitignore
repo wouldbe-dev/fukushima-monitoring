@@ -6,8 +6,17 @@ cache/
 output/
 logs/
 docs/index.html
+docs/water.html
+docs/shore.html
 __pycache__/
 *.pyc
 *.log
 .DS_Store
 Thumbs.db
+
+docs/Fukushima-1F-3D.html
+
+docs/Integrated-dashboard.html
+docs/*.csv
+docs/exchange-review.md
+docs/更新について.txt
