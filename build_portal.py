@@ -5,6 +5,13 @@ ROOT=Path(__file__).resolve().parent
 CSV={
 'Building-wells':'建屋滞留水と周辺観測孔の水質','drainage-by-route':'排水路別の月間負荷','exchange-daily':'潮位・取水・気象の日別集計','exchange-events':'放出前後の港湾口 H-3','exchange-groups':'潮位・雨・風・放出期間別の比較','exchange-monthly':'海水交換と月間収支の比較','No1-6-autumn':'No.1-6 秋の降雨・水位・濃度','No1-6-fractions':'No.1-6 定例と調査分析の照合','No1-6-paired':'No.1-6 依頼番号ごとの分析','No1-6-reviewed':'No.1-6 調査済み資料・ページ一覧','No1-6-water':'No.1-6 塩化物・水質・浮遊物質','October9-pairs':'10月9日と過去の3孔の変動','shore-monthly':'護岸地下水からの逆算・保存時点の設定','source-budget':'経路別の供給収支・保存時点の設定','SS-Cs137':'浮遊物質・Cs-137 の原表抜粋','Station-index':'観測点と3D位置・深度の根拠'}
 # IDs are stable across revisions. New assessments append dated records.
+def issue_rows(entries):
+    """Accept URL/error pairs and plan/year/error triples from the water fetcher."""
+    for item in entries:
+        fields=list(map(str,item)) if isinstance(item,(list,tuple)) else [str(item)]
+        url=fields.pop(0) if fields and fields[0].startswith("https://") else ""
+        yield [html.escape(url,quote=True),html.escape(" ・ ".join(fields),quote=True)]
+
 def records():
     return list(csv.DictReader((ROOT/'hypotheses.csv').open(encoding='utf-8-sig')))
 def bridge(folder):
@@ -63,7 +70,7 @@ def build(folder,failed=()):
             t=re.sub(r'\[([^\]]+)\]\((https://[^)]+|[a-z-]+\.[a-z]+)\)',r'<a href="\2" target="_blank" rel="noopener">\1</a>',safe(line.lstrip('# ')))
             if t:out.append(f'<{tag}>{t}</{tag}>')
         return ''.join(out)
-    data=dict(files=files,reg=reg,review=report(read('exchange-review.md')),guide=read('更新について.txt'),status=status,issues=[[safe(u),safe(t)] for u,t in issues if u.startswith("https://")],failed=[safe(x) for x in failed],
+    data=dict(files=files,reg=reg,review=report(read('exchange-review.md')),guide=read('更新について.txt'),status=status,issues=list(issue_rows(issues)),failed=[safe(x) for x in failed],
         first=recent[0][0],last=recent[-1][0],tide=next((r[0] for r in reversed(recent) if r[3]),'—'),sites=len(table('Station-index.csv'))-1,
         events=len(events),rise=sum(float(r[-2])>0 for r in events),drop=sum(float(r[-1])<0 for r in events),
         graph=[[r[0],float(r[3]) if r[3] else None] for r in recent[-36:]],
