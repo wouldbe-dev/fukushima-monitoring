@@ -17,6 +17,8 @@ $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $env:PYTHONIOENCODING = "utf-8"
 $env:GIT_TERMINAL_PROMPT = "0"
+$env:GCM_INTERACTIVE = "Never"
+$env:PYTHONUNBUFFERED = "1"
 
 # タスクスケジューラ実行時でも確実にリポジトリルートを作業ディレクトリにする
 Set-Location -LiteralPath $PSScriptRoot
@@ -38,6 +40,9 @@ function Invoke-Logged {
         [string]$Exe,
         [string[]]$ArgList
     )
+    $started = Get-Date
+    $label = if ($ArgList[0] -eq "-NoProfile") { "Excel" } else { $ArgList[0] }
+    Write-Log "START $label"
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
@@ -46,7 +51,9 @@ function Invoke-Logged {
             Add-Content -LiteralPath $logFile -Value $txt -Encoding UTF8
             Write-Host $txt
         }
-        return $LASTEXITCODE
+        $exitCode = $LASTEXITCODE
+        Write-Log "END $label exit=$exitCode elapsed=$([int]((Get-Date)-$started).TotalSeconds)s"
+        return $exitCode
     } finally {
         $ErrorActionPreference = $prevEap
     }
@@ -89,10 +96,25 @@ $git = Resolve-ToolPath "git" @(
     "C:\Program Files (x86)\Git\cmd\git.exe"
 )
 $psExe = "powershell.exe"
+$held = $false
+$runStart = Get-Date
 
 try {
     Write-Log "=== 開始 (Python: $py) ==="
     $warnings = @()
+    # Prevent idle sleep during this job only. Do not force the display on or alter the power plan.
+    try {
+        Add-Type -Namespace Monitor -Name JobPower -MemberDefinition @"
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern uint SetThreadExecutionState(uint flags);
+"@
+        $held = [Monitor.JobPower]::SetThreadExecutionState([uint32]2147483649) -ne 0
+        Write-Log "Idle sleep request active=$held pid=$PID"
+    } catch { Write-Log "[WARN] Power request unavailable: $_" }
+    if (-not $NoPush) {
+        if ((& $git branch --show-current) -ne 'main') { throw "main 以外のブランチからは公開しません" }
+        if (& $git diff --cached --name-only) { throw "ステージ済みの変更を保護するため中止" }
+    }
 
     # --- 1/7 海側サンプリングポイント（海水表層・底層・海底土・護岸地下水・排水路） ---
     Write-Log "=== 1/7 海側サンプリングポイント・排水路確定流量最新化 ==="
@@ -183,13 +205,16 @@ try {
     if ($NoPush) {
         Write-Log "(-NoPush 指定のため Push をスキップしました)"
     } else {
-        $rc = Invoke-Logged $git @("add", "data/")
+        $rc = Invoke-Logged $git @("add", "-u", "--", "data/")
         if ($rc -ne 0) { throw "git add 失敗 (exit=$rc)" }
-        $st = & $git status --porcelain data/
+        $st = & $git diff --cached --name-only -- data/
         if ($st) {
             $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
             $rc = Invoke-Logged $git @("commit", "-m", "Update monitoring data ($stamp)")
             if ($rc -ne 0) { throw "git commit 失敗 (exit=$rc)" }
+        }
+        # If the preceding run failed during push, retry the pending data commit too.
+        if ($st -or (& $git log -1 --format=%s origin/main..HEAD) -like 'Update monitoring data (*') {
             $rc = Invoke-Logged $git @("pull", "--rebase", "--autostash", "origin", "main")
             if ($rc -ne 0) { throw "git pull --rebase 失敗 (exit=$rc)" }
             $rc = Invoke-Logged $git @("push", "origin", "main")
@@ -208,6 +233,8 @@ try {
     Write-Log "[ERROR] $_"
     throw
 } finally {
+    if ($held) { $null = [Monitor.JobPower]::SetThreadExecutionState([uint32]2147483648) }
+    Write-Log "FINISH elapsed=$([int]((Get-Date)-$runStart).TotalSeconds)s"
     # 古いログを30件までローテーション
     Get-ChildItem -Path $logDir -Filter "publish_*.log" -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending |
