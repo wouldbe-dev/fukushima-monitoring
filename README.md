@@ -2,6 +2,8 @@
 
 ## GitHub Pages 統合版
 
+Windows の既存タスクは publish_to_github.ps1 を経由して水質原表と水位も取得します。PCで収集済みの公開データを送信するコミット（Update monitoring data で始まる定型メッセージ）では、再取得を繰り返さずに配信します。定期実行・手動実行・通常のコード更新では全取得を試みます。PCが停止している場合や東電から取得できない場合は直近の保存値が残ります。採用した水質の取得日と直近試行の件数をデータ管理で区別しています。
+
 入口は [観測と解析](https://wouldbe-dev.github.io/fukushima-monitoring/) です。旧ダッシュボードは [従来の画面](https://wouldbe-dev.github.io/fukushima-monitoring/Integrated-dashboard.html) からも開けます。
 
 - GitHub Actions の publish_dashboard.yml が main への対象ファイルの変更時、手動実行時、毎週火曜・金曜の日本時間07時に実行されます。起動時刻は遅れる場合があります。観測・水位・気象の取得後に統合画面、3D、収支、検証表を生成します。

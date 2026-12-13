@@ -39,13 +39,13 @@ function plot(){
 function home(){
  v.innerHTML='<div class="row">'+head('観測と解析の入口')+'<a class="btn" href="#7">資料を検索 →</a></div><p>港湾収支の収録月　'+D.first+' 〜 '+D.last+'　｜　地点索引 '+D.sites+' 系列　｜　調査テーマ '+new Set(D.reg.map(r=>r.ID)).size+' 件</p><div class="hero"><div><small>更新集計　／　港湾口のH-3</small><h2>港湾口の H-3 はいつ高いか</h2><p>比較した '+D.events+' 回のうち '+D.rise+' 回で、放出期間の平均が前後の期間を上回りました。海水の流向や起源は未確認です。</p><a href="#review">当初の検証記録を読む →</a></div><div><small>小名浜の潮位から求めた容積比　／　月平均・日⁻¹</small>'+plot()+'<small>往復する水を含みます。実効交換率は未確定です。</small></div></div><h2>よく使う画面</h2>'+cards(['water','three','wide','flow','budget','study'])+'<div class="row"><a href="#5">仮説と反証の一覧 →</a><a href="#6">計算方法・原資料 →</a></div>'+legend+notice()
 }
-function notice(){return D.status.issues||D.failed.length?'<p class="warning">水質取得ログの注意 '+D.status.issues+' 件　'+(D.failed.length?'更新失敗 '+D.failed.join('、'):'')+'　<a href="#7">取得状況を見る →</a></p>':''}
+function notice(){return D.status.issues||D.failed.length?'<p class="warning">水質取得ログの注意 '+D.status.issues+' 件　'+(D.failed.length?'保存データを使用　'+D.failed.join('、'):'')+'　<a href="#7">取得状況を見る →</a></p>':''}
 function hypotheses(){
  v.insertAdjacentHTML('beforeend','<div class="row"><h2>仮説台帳</h2><a href="hypotheses.csv">台帳 CSV ↓</a></div><p>根拠と限界を一緒に確認します。評価日は資料の採取日とは異なります。</p><select id="filter" aria-label="判定で絞る"><option value="">すべての判定</option><option>仮説</option><option>未確認</option><option>要検証</option></select><div id="reg"></div>');
  (el('filter').onchange=()=>{el('reg').innerHTML=D.reg.filter(r=>!el('filter').value||r.判定===el('filter').value).map(r=>'<details><summary>'+tag(r.判定)+'　'+r.ID+'　'+r.仮説+'</summary><dl>'+['根拠','反証と限界','次の確認','経緯','評価日'].map(k=>'<dt>'+k+'</dt><dd>'+r[k]+'</dd>').join('')+'</dl>'+link(r.資料,'根拠資料')+'　　 <a href="#'+r.画面+'">関連画面 →</a></details>').join('')})()
 }
 function library(){
- v.innerHTML=head(groups[7])+'<p>「再集計」はローカル更新時に再作成する表です。「保存版」は調査時点の控えで、最新画面と設定や期間が異なる場合があります。</p>'+notice()+'<details><summary>取得状況と更新手順　｜　水質ログ '+D.status.checked+'</summary><p>水質計画 '+D.status.plans+' 件、読み込み '+D.status.loaded+' 件。潮位指標の最終月 '+D.tide+'。欠測をゼロとは扱いません。</p>'+D.issues.map(([u,t])=>'<p>'+(u?link(u,'取得元'):'分析計画')+'　'+(t==='empty export, old rows kept'?'取得結果が空のため過去の値を保持':t)+'</p>').join('')+'<p>更新には展開したフォルダの Update-Water.cmd を使い、終了後に index.html を再読み込みしてください。既存の一部データは別途更新が必要です。</p><pre id="guide"></pre></details><div class="row"><h2>分析データ</h2><input id="search" type="search" placeholder="地点・核種・ファイル名を検索" aria-label="資料を検索"></div><div class="scroll"><table><thead><tr><th>内容・CSV</th><th>行数</th><th>更新区分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>過去の画像と補助ファイル</summary><p>画面確認用の保存画像です。最新の結果は各解析画面で確認してください。</p>'+D.imageNames.map(u=>link(u,u)).join('　')+(D.glb?link('Fukushima-1F-3D.glb','静的な3D形状'):'')+'<p>旧名 Water-points.html と Update-3D.cmd は互換用です。標準は water.html と Update-Water.cmd です。</p></details>';
+ v.innerHTML=head(groups[7])+'<p>「再集計」はローカル更新時に再作成する表です。「保存版」は調査時点の控えで、最新画面と設定や期間が異なる場合があります。</p>'+notice()+'<details><summary>取得状況と更新手順　｜　水質ログ '+D.status.checked+'</summary><p>採用した水質原表　'+(D.status.used||'保存版')+'　'+(D.status.usedCount??'—')+' 件。直近の取得試行は水質計画 '+D.status.plans+' 件、読み込み '+D.status.loaded+' 件。潮位指標の最終月 '+D.tide+'。欠測をゼロとは扱いません。</p>'+D.issues.map(([u,t])=>'<p>'+(u?link(u,'取得元'):'分析計画')+'　'+(t==='empty export, old rows kept'?'取得結果が空のため過去の値を保持':t)+'</p>').join('')+'<p>更新には展開したフォルダの Update-Water.cmd を使い、終了後に index.html を再読み込みしてください。既存の一部データは別途更新が必要です。</p><pre id="guide"></pre></details><div class="row"><h2>分析データ</h2><input id="search" type="search" placeholder="地点・核種・ファイル名を検索" aria-label="資料を検索"></div><div class="scroll"><table><thead><tr><th>内容・CSV</th><th>行数</th><th>更新区分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>過去の画像と補助ファイル</summary><p>画面確認用の保存画像です。最新の結果は各解析画面で確認してください。</p>'+D.imageNames.map(u=>link(u,u)).join('　')+(D.glb?link('Fukushima-1F-3D.glb','静的な3D形状'):'')+'<p>旧名 Water-points.html と Update-3D.cmd は互換用です。標準は water.html と Update-Water.cmd です。</p></details>';
  el('guide').textContent=D.guide;
  if(/^https?:/.test(location.protocol)){
  el('guide').textContent='GitHub Actions で火曜・金曜 07:00 JST に更新を予定。取得不能時は保存データを使用する場合があります。保存版CSVと検証記録は調査時点の値です。';
@@ -68,6 +68,6 @@ function route(){
  }
  scrollTo(0,0)
 }
-el('stamp').innerHTML='ローカル統合版<br>水質取得ログ　'+D.status.checked+'<br><a href="#7">更新方法と取得状況 →</a>';
+el('stamp').innerHTML=(location.protocol==='file:'?'ローカル統合版':'GitHub Pages 統合版')+'<br>水質採用分　'+(D.status.used||"保存版")+'<br><a href="#7">更新方法と取得状況 →</a>';
 addEventListener('hashchange',route);route();
 </script></html>

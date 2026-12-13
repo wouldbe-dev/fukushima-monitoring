@@ -167,11 +167,16 @@ try {
 
     # --- 6/7 クラウド用ベースライン (data/) ＆ 統合HTML生成 ---
     Write-Log "=== 6/7 クラウド用ベースライン (data/) ＆ 統合HTML生成 ==="
+    if (-not $Offline) {
+        $rc = Invoke-Logged $py @("export_water_baseline.py")
+        if ($rc -ne 0) { $warnings += "water baseline (exit=$rc)"; Write-Log "[WARN] previous water tables retained for failed sources" }
+    }
     $rc = Invoke-Logged $py @("export_cloud_baselines.py")
     if ($rc -ne 0) { throw "export_cloud_baselines 失敗 (exit=$rc)" }
-    $rc = Invoke-Logged $py @("build_integrated_dashboard.py")
+    $rc = Invoke-Logged $py @("build_site.py", "--out", "docs")
     if ($rc -ne 0) { throw "build_integrated_dashboard 失敗 (exit=$rc)" }
-    Copy-Item (Join-Path $PSScriptRoot "output\fukushima_integrated_dashboard.html") (Join-Path $PSScriptRoot "docs\index.html") -Force
+    New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "output") -Force | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot "docs\Integrated-dashboard.html") (Join-Path $PSScriptRoot "output\fukushima_integrated_dashboard.html") -Force
 
     # --- 7/7 GitHub へPush（GitHub Actions が自動で Pages 公開） ---
     Write-Log "=== 7/7 GitHub へPush ==="

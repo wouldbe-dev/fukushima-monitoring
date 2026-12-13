@@ -61,7 +61,10 @@ def monthly(page):
     return out
 
 def saved():
-    return json.loads((STORE if STORE.exists() else ROOT/'data/levels.json').read_bytes()) if STORE.exists() or (ROOT/'data/levels.json').exists() else {}
+    table={}
+    for src in (ROOT/'data/levels.json',STORE):
+        if src.exists():table.update(json.loads(src.read_bytes()))
+    return table
 def merge(sources,series):
     for u,rows in sorted(saved().items()):
         if u not in sources:sources.append(u)

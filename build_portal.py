@@ -57,6 +57,9 @@ def build(folder,failed=()):
     events=table('exchange-events.csv')[1:]
     meta=json.loads(next(ROOT/p/'water_status.json' for p in ('cache','data') if (ROOT/p/'water_status.json').exists()).read_bytes())
     status=meta[0];issues=meta[1]
+    from fetch_water_points import read_cache
+    _,_,*used=read_cache()
+    status=dict(status,used=used[0].get('checked') if used else None,usedCount=used[0].get('loaded') if used else None)
     def safe(s):return html.escape(s,quote=True)
     def report(s):
         out=[];tab=False

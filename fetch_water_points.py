@@ -91,12 +91,14 @@ def parse(raw,k,n):
  return result
 
 def read_cache():
+    choices=[]
     for path in (CACHE,BASE/'data/water_points.json.gz'):
         try:
             with gzip.open(path,'rt',encoding='utf8') as f:
                 obj=json.load(f)
-            if len(obj[1])>100:return obj
+            if len(obj[1])>100:choices.append(obj)
         except (OSError,ValueError,IndexError,EOFError):pass
+    if choices:return max(choices,key=lambda x:x[2].get("checked","") if len(x)>2 else "")
     raise ValueError("Missing water baseline")
 
 def update():

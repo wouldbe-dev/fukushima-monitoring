@@ -48,6 +48,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Restore TEPCO/NUCIA download cache
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
         uses: actions/cache@v4
         with:
           path: cache
@@ -55,10 +56,14 @@ jobs:
           restore-keys: |
             fukushima-cache-v2-
 
-      - name: 1/6 Fetch seaside CSVs & drainage flow PDFs (falls back to data/ baseline if Akamai-blocked)
+      - name: Initialize run status
         run: |
           mkdir -p cache
           : > cache/refresh-errors.txt
+
+      - name: 1/6 Fetch seaside CSVs & drainage flow PDFs (falls back to data/ baseline if Akamai-blocked)
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
+        run: |
           python fetch_seaside.py || echo '海水・護岸' >> cache/refresh-errors.txt
           python fetch_exchange.py || echo '潮位・風・取水' >> cache/refresh-errors.txt
           python sediment.py || echo "底土" >> cache/refresh-errors.txt
@@ -68,15 +73,19 @@ jobs:
 
 
       - name: 2/6 Fetch RO H-3, ALPS ratio, PCV/injection, MP dose (falls back to data/ if blocked)
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
         run: python fetch_plant_ext.py || echo "設備" >> cache/refresh-errors.txt
 
       - name: 3/6 Fetch NUCIA Fukushima Daiichi troubles & details
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
         run: python fetch_nucia.py || echo "NUCIA" >> cache/refresh-errors.txt
 
       - name: 4/6 Update accident baseline (workers OCR, mail, discharge, rain)
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
         run: python update_accident_cloud.py || echo "事故データ" >> cache/refresh-errors.txt
 
       - name: 5/6 Fetch latest fish & seaweed PDFs (falls back to data/ if blocked)
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
         run: python -c "import update_fish as uf; uf.discover_and_download_pdfs(offline=False)" || echo "魚類" >> cache/refresh-errors.txt
 
       - name: 6/6 Build integrated dashboard HTML & verify completeness
