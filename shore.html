@@ -1,8 +1,20 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>護岸地下水と港湾収支</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1350px;padding:20px;background:#091824;color:#e4edf2;font:14px/1.65 system-ui;font-variant-numeric:tabular-nums}h1{font-size:23px;margin:0}h2,summary{font-size:16px;color:#8ce5de}p{margin:6px 0}small,.note{color:#afc3cf}button,select{background:#183c4b;color:white;border:1px solid #487181;padding:7px;border-radius:5px;cursor:pointer}button:hover{background:#276056}header,.controls,.cards{display:flex;gap:12px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}.controls{padding:10px 0}.controls label{font-size:12px;color:#a3c4d0}select{display:block}.cards div{flex:1;min-width:149px;background:#122c3b;padding:12px;border-top:2px solid #59d8ca}.cards b{display:block;font-size:23px}svg{width:100%;min-width:680px;cursor:crosshair}section,details{border:1px solid #2b4655;padding:12px;margin:12px 0;border-radius:8px}summary{cursor:pointer}a{color:#7ce0d8}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:5px 9px;text-align:right;border-bottom:1px solid #294353}th{color:#98c8d7}#warn{color:#ffca82}input{accent-color:#58d5cb}#bar{width:100%}tr:hover{background:#193642}#table tr{cursor:pointer}
+#monthlyBalance th{text-align:left;white-space:normal}#monthlyBalance tr:last-child{font-weight:bold;color:#94e2d6}
+@media(max-width:560px){body{padding:10px}section,details{padding:10px}}
 </style>
-<header><div><small>福島第一　／　護岸から港湾へ　　月別シナリオ</small><h1>H-3 から逆算する地下水量と Cs-137 の収支</h1></div><button id="save">月別 CSV ↓</button></header>
+<header><div><small>福島第一　／　護岸から港湾へ　　月別シナリオ</small><h1>選択月の港湾収支</h1></div><button id="save">月別 CSV ↓</button></header>
+<header><div><label>対象月 <select id="date"></select></label> <button id="apply" hidden>この月を3Dに表示</button></div><span id="stage"></span></header>
+<input id="bar" type="range" min="0" aria-label="表示月">
+
+<section aria-labelledby="monthlyTitle">
+<h2 id="monthlyTitle">港湾からの流出と、既知の供給を引いた残差</h2>
+<p>単位は億Bq/月。残差は、選んだ条件で供給源を説明できていない量です。負の値は、計上した供給が必要量を上回ったことを示します。</p>
+<table><thead><tr><th scope="col">収支の項目</th><th scope="col">H-3</th><th scope="col">Cs-137</th></tr></thead><tbody id="monthlyBalance"></tbody></table>
+<p id="balanceConditions" class="note"></p><p id="balanceCoverage" class="note"></p>
+</section>
+<details><summary>計算条件を確認・変更する</summary>
 <div class="row" id="basis"><button id="standard">共通基準に戻す</button> <span id="basisNote"></span>　<a href="#wide" onclick="document.getElementById('wide').open=true">交換条件へ</a></div>
 <p id="stamp"  class="note"></p>
 <div class="controls">
@@ -13,10 +25,13 @@
 <label>比較流量 m³/日<select id="flow"><option value="off" selected>比較なし（初期設定）</option><option value="30">30（東電の参考条件）</option><option value="head">図読水位で試算</option><option>0</option><option>5</option><option>10</option><option>50</option></select></label>
 
 </div>
-<header><div><select id="date"></select> <button id="apply" hidden>この月を3Dに表示</button></div><span id="stage"></span></header>
-<input id="bar" type="range" min="0" aria-label="表示月">
+</details>
+<details id="gwDetails"><summary>5排水路と護岸の地下水 ｜ 残差への寄与を比較</summary><div id="gBox">/*GW_PANEL*/</div></details>
 /*EXCHANGE.html*/
+<details id="routesDetail"><summary>排水路などの供給経路別に内訳を調べる</summary>
 /*MULTI.html*/
+</details>
+<details><summary>残差を地下水で説明できるか検証する</summary>
 <div class="cards" id="cards"></div><p id="warn"></p>
 <section>
 <header><h2>流量を固定しない検証 ｜ 2核種の収支は両立するか</h2><small>ND は 0 ～ 検出限界を個別に許容</small></header>
@@ -26,7 +41,8 @@
 <details><summary>補助観測と判定の読み方</summary><p id="checks"></p><p id="pairing"></p>
 <p>残差の全量が同じ観測孔群の地下水に由来し、両核種が途中で除去・追加されず、同月中に港湾に到達するという強い仮説を検査。残差上下端は、港湾側と控除側のNDを逆方向に振り、濃度の下限・上限と組み合わせます。各核種で残差＝流量×濃度×日数÷10万を満たす非負流量の共通部分を表示。信頼区間でも実流量の推定範囲でもありません。上限なしは濃度下限が0の場合です。共通部分があっても仮説は立証されません。</p>
 <p>外海補正・在庫変化・仮想沈積は画面設定と共通。サブドレン等は既存値、交換率は広域設定と共通。部分月・欠測日・孔の代表性や粒子の沈降などの不確かさは区間外です。下の点推定と違い、NDの一律置換、壁体や壁下の比較流量は使用しません。補助観測は月別の定量値平均（ドレン移送は終了月の週報値平均）。空欄は有効値なし。移送量を護岸揚水総量と同一視せず、Sr-90・Clも全経路の収支がそろわないため流量に換算しません。</p></details></section>
-<section id="mass">
+</details>
+<details id="mass"><summary>排水路からの土砂・Cs供給と堆積の仮定を調べる</summary>
 <header><h2>排水路からの供給 ｜ 4排水口のSSとCs-137</h2><button id="obsSave">原表抜粋 CSV ↓</button></header>
 <div class="controls">
 <label>粒子に伴うCsの割合<select id="particles"><option value=".25">25% 仮定</option><option value=".5" selected>50% 仮定</option><option value=".75">75% 仮定</option><option value="1">100% 仮定</option></select></label>
@@ -43,17 +59,20 @@
 <p>同一原表・同日・同名で「ろ過前」「ろ過後」が明記された一対のみ。高濃度地点を含む過去の調査で、排水口の現在の粒子態率には外挿できません。2015年公表の別調査では0.45 μmろ過。<a href="https://www.tepco.co.jp/decommission/information/committee/local_reconciliation/pdf/2015/l150413_19-j.pdf#page=75" target="_blank">東電の枝管調査</a> ／ <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/drainage_channel/index-j.html" target="_blank">排水路原表</a></p>
 <p>開渠の再被覆面積約12,000 m² × 堆積層平均約0.5 m ≈ 6,000 m³。図からの概算で、港湾全体の実測体積ではありません。施工後の増分実測は未確認。<a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2024/d240627_11-j.pdf#page=5" target="_blank">施工断面</a></p>
 <p>壁下の追加流量は独立した感度条件。東電資料では互層部下端より数m下まで根入れ。全延長の水密性や深部の流量はこの断面から特定できません。代表水質を共通とした仮定で、H-3逆算値に上乗せしません。<a href="https://www.tepco.co.jp/nu/fukushima-np/handouts/2016/images2/handouts_160818_03-j.pdf#page=11" target="_blank">設置深さの縦断図</a></p>
-</details></section>
+</details>
+<section><h2>排水路からの堆積仮説 ｜ 港湾内への流入分</h2><p id="sed"></p>
+<p id="rainTest"></p><p>被覆後も降雨時に排水路から土砂が流入し得ます。既存の排水路Cs負荷に粒子割合と到達・沈積率を掛け、沈積分を海水への供給から差し引きます。Kは全排水路の内数。流入先は港湾全体で、開渠への到達率や底土の起源は未確定です。2012年の被覆から流量記録開始までの堆積は対象外です。</p></section>
+</details>
 
+<details><summary>全期間の推移と年度別の収支を見る</summary>
 <section><small>全期間 ｜ 縦軸 log(1＋値)　折れ線の切れ目は欠測・逆算不能。グラフをクリックして移動</small><div class="scroll"><svg id="plot" viewBox="0 0 1060 543"></svg></div>
 <p id="detail"></p><p id="sites" class="note"></p></section>
 <section><h2>選択年度 ｜ 一定流量で年間収支を合わせると</h2><div id="year"></div><p class="note">負の月も相殺して合算し、H-3残差合計を各月の代表濃度 × 日数の合計で割ります。同じ流量を各月のCsに適用。欠測月は除外し、年換算しません。下表は月ごとに独立に逆算するため結果が異なります。</p></section>
 <h2>年度別 ｜ 共通の計算可能月だけを集計</h2>
 <p class="note">流量は日数加重平均。放射能は億Bqの合計。説明比は地下水由来の試算量 ÷ Cs残差。100%超は仮定の不整合を示し得ます。</p>
 <div class="scroll"><table><thead><tr><th>年度</th><th>採用／収録月</th><th>逆算 m³/日</th><th>H-3残差</th><th>Cs残差</th><th>逆算水量のCs</th><th>説明比</th><th>比較流量のCs</th><th>比較時の比</th></tr></thead><tbody id="table"></tbody></table></div>
-<section><h2>排水路からの堆積仮説 ｜ 港湾内への流入分</h2><p id="sed"></p>
-<p id="rainTest"></p><p>被覆後も降雨時に排水路から土砂が流入し得ます。既存の排水路Cs負荷に粒子割合と到達・沈積率を掛け、沈積分を海水への供給から差し引きます。Kは全排水路の内数。流入先は港湾全体で、開渠への到達率や底土の起源は未確定です。2012年の被覆から流量記録開始までの堆積は対象外です。</p></section>
-<details open><summary>計算の意味と限界</summary>
+</details>
+<details><summary>計算の意味と限界</summary>
 <p>共通基準は港湾8区画、交換率0.44/日。H-3残差 ＝ 港湾流出 − 外海戻り ＋ 水中在庫変化 − 排水路 − サブドレン等。残差をすべて地下水に帰属させた場合の等価流量 Q ＝ 残差（億Bq/月）×10⁵ ÷ 日数 ÷ H-3（Bq/L）。負の残差は保持し、流量への変換は保留。Cs試算 ＝ Q × 日数 × Cs濃度 × 10⁻⁵。Cs残差では排水路の未沈積分のみ控除。再懸濁、吸着遅延、他の供給、ALPS放出の再流入等を独立には分離できません。</p>
 <p>海側は平面図による選定。海側4孔はNo.0-1、1-8、2-7、3-4の両核種がそろう場合に孔別月平均を等重みで平均。最前列5孔はNo.0-1、0-3-1、1-9、2-7、3-5でH-3専用。5孔・12孔設定は半数以上かつ3区画以上が必要。試料日・深さ・流量が一致する保証はなく、No.1-6は全ケースから除外。検出限界未満は全系列で選択した置換を使用。既存推計の両端は線形補間。初期値のND半値は感度分析の便宜的な設定です。NDゼロでCsがゼロでも不検出を意味し得ます。年度の採用月数は条件で変わります。</p>
 <p>外海戻りは選択した流入側濃度 × 対象海水量（L） × 交換率 × 日数。水中在庫は港内月平均濃度 × 対象海水量（L）。月末実測はなく、外海の検出限界が高い月には過大控除もあり得ます。残差の大小だけで漏洩の有無を判定できません。</p>
@@ -141,6 +160,7 @@ function jointView(r,fy){
  $('checks').textContent='Sr-90（Bq/L） No.1-8 '+fmt(r.sr18)+' ／ 港湾内北側 '+fmt(r.srNorth)+' ／ 港湾口 '+fmt(r.srMouth)+'　｜　塩化物（ppm） No.1-9 '+fmt(r.cl19)+' ／ No.2-7 '+fmt(r.cl27);
  $('pairing').textContent='地下水ドレン水位（図読 T.P. m） '+fmt(r.head)+'　｜　ドレンから建屋への移送（m³/日） '+fmt(r.transfer)+'　｜　浪江降雨（mm/月） '+fmt(r.rain);
 }
+/*GW_SCRIPT*/
 /*MULTI.js*/
 /*EXCHANGE.js*/
 function compute(){
@@ -168,6 +188,11 @@ function compute(){
 const sum=(a,k)=>a.reduce((s,r)=>s+r[k],0);
 function draw(){
  const i=+$('date').value,r=A[i];$('bar').value=i;
+ const balances=[shared[i],shared[i+R.length]];
+ const measures=[['総流出','gross'],['必要な正味供給','need'],['計上した供給','known'],['残差','gap']];
+ $('monthlyBalance').innerHTML=measures.map(([label,key])=>'<tr><th scope="row">'+label+'</th>'+balances.map(row=>'<td>'+fmt(row[key])+'</td>').join('')+'</tr>').join('');
+ $('balanceConditions').textContent=$('xzone').selectedOptions[0].text+' ／ 交換率 '+fmt(r.rate)+' /日 ／ NDは検出限界の'+fmt(r.nd*100)+'% ／ 外海流入 '+$('xbg').selectedOptions[0].text+' ／ 在庫変化 '+$('stock').selectedOptions[0].text+' ／ 仮想沈積 '+fmt(r.trap*100)+'%';
+ $('balanceCoverage').textContent='必要な正味供給は総流出に外海流入の控除と在庫変化を反映した値です。— は算出不能。'+(i===R.length-1?'最新月は集計途中の可能性があります。':'');
  $('stage').textContent=phase(r.m)+'　／　'+(r.m>'2015-10'?'遮水壁閉合後':'閉合前・移行月');
  $('cards').innerHTML=[['H-3 残差',r.H,'億Bq/月'],['等価地下水量',r.q,'m³/日'],['Cs 残差',r.C,'億Bq/月'],['逆算水量のCs',r.cs,'億Bq/月'],['Cs 説明比',r.ratio,'%'],['比較流量のCs',r.comp,'億Bq/月']].map(([k,v,u])=>'<div>'+k+'<b>'+fmt(v)+'</b><small>'+u+'</small></div>').join('');
  $('warn').textContent=(i===A.length-1?'最新月は集計途中の可能性。 ':'')+(r.m<='2015-10'?'閉合後の月から逆算。':r.H<0?'H-3残差が負。仮定の確認が必要。':r.q==null?'港湾・排水路・水質等のデータ不足またはH-3がゼロ。':!(r.C>0)?'Cs残差が非正または欠測。説明比なし。':r.q>r.ref&&r.ref!=null?'逆算量が比較流量を超過。差のすべてを地下水に帰属できるか要検討。':'流量は収支上の等価値です。');
@@ -237,5 +262,14 @@ $('standard').onclick=()=>{
  refresh()
 };
 if(parent!==window&&window.frameElement&&parent.shoreApply){$('apply').hidden=false;$('apply').onclick=()=>parent.shoreApply(A[+$('date').value],results,labels,colorsM,$('which').selectedIndex)}
-refresh()
+function openLinkedSection(){
+ const id=location.hash.slice(1);
+ if(!['many','wide','mass','gwAudit'].includes(id))return;
+ const target=$(id);
+ target.closest('details').open=true;
+ target.scrollIntoView()
+}
+refresh();
+addEventListener('load',openLinkedSection);
+addEventListener('hashchange',openLinkedSection);
 </script></html>

@@ -1,4 +1,4 @@
-const routes=['K','A','BC','物揚場','C'], labels=['屋根排水','地表流','排水路内の基底流','未分離排水','浄化水','壁体・壁下比較','範囲外地下水','底土再放出'], colorsM=['#59c8ed','#ebaf5b','#6ed1ae','#a7abb8','#b1a2fa','#f38384','#ea91d1','#c89266'];
+const routes=['K','A','BC','物揚場','D','C'], labels=['屋根排水','地表流','排水路内の基底流','未分離排水','浄化水','壁体・壁下比較','範囲外地下水','底土再放出'], colorsM=['#59c8ed','#ebaf5b','#6ed1ae','#a7abb8','#b1a2fa','#f38384','#ea91d1','#c89266'];
 $('roofControls').innerHTML=routes.map(n=>'<label>'+n+' 屋根<select id="roof'+n+'">'+[0,25,50,75,100].map(x=>'<option value="'+x+'" '+(x===50?'selected':'')+'>'+x+'%</option>').join('')+'</select></label>').join('');
 const param=id=>$(id).value!==''&&$(id).checkValidity()?val(id):null;
 const percent=(x,d)=>ok(x,d)&&d>0?fmt(x/d*100)+'%':'—';

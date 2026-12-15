@@ -1,12 +1,13 @@
 """Build channel-specific daily low-flow sensitivities. No fitted roof fractions."""
 import json, statistics, collections
 from pathlib import Path
-from compute_port_leakage import DRAIN_PORT_IN_START,DRAIN_SID_MAP,parse_val
+from compute_port_leakage import DRAIN_PORT_IN_START,DRAIN_SID_MAP,parse_val,supplement
 ROOT=Path(__file__).resolve().parent
 def read(name):
     return json.loads(next(ROOT/x/name for x in ('cache','data') if (ROOT/x/name).exists()).read_bytes())
 def split(port):
     flows=read('parsed_drain_flow.json')['records']
+    supplement(flows)
     stations=read('parsed_seaside.json')['stations']
     result=collections.defaultdict(dict)
     for name,start in DRAIN_PORT_IN_START.items():

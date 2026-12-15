@@ -2,6 +2,12 @@
 
 ## GitHub Pages 統合版
 
+[広域3D・排水路収支](https://wouldbe-dev.github.io/fukushima-monitoring/Fukushima-Coast-3D.html#budget) ／ [34(6)集水域](https://wouldbe-dev.github.io/fukushima-monitoring/Fukushima-Coast-3D.html#branch) ／ [港内H-3](https://wouldbe-dev.github.io/fukushima-monitoring/Fukushima-Coast-3D.html#sea)
+
+K排水路・港湾口の採水記録は `fetch_tracer.py` で分析計画・依頼番号別に保持します。Windowsの定期更新は `data/tracer-samples.csv` の登録済み最新年度の原表を更新し、GitHub Actionsでも同じ処理を行います。年度替わり・新計画は原表の追加が必要です。取得失敗時は保存値を維持します。構内雨量と放出日程は保存済み期間に限られます。
+
+`python build_site.py --out docs` で広域図・収支・検証表も再作成します。34(6)の集水関係は旧図に基づく仮説です。港内H-3の換算量は放出前後の差から求めたシナリオで、初回の再流入量を実測したものではありません。[計算と資料](coastal-study.md) を参照してください。
+
 Windows の既存タスクは publish_to_github.ps1 を経由して水質原表と水位も取得します。PCで収集済みの公開データを送信するコミット（Update monitoring data で始まる定型メッセージ）では、再取得を繰り返さずに配信します。定期実行・手動実行・通常のコード更新では全取得を試みます。PCが停止している場合や東電から取得できない場合は直近の保存値が残ります。採用した水質の取得日と直近試行の件数をデータ管理で区別しています。
 
 入口は [観測と解析](https://wouldbe-dev.github.io/fukushima-monitoring/) です。旧ダッシュボードは [従来の画面](https://wouldbe-dev.github.io/fukushima-monitoring/Integrated-dashboard.html) からも開けます。

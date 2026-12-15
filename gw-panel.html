@@ -1,0 +1,68 @@
+<div id="gwAudit">
+<style>
+#gwAudit{background:#fff;color:#193948;line-height:1.55;font-size:12px;max-width:980px;margin:auto;container-type:inline-size;border-radius:8px}#gwAudit *{box-sizing:border-box}#gwAudit h2{font-size:17px;color:#123f4d;margin:3px 0 8px}#gwAudit small{display:block;font-size:11px;color:#516b78;line-height:1.55}#gwAudit label{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:5px;color:#214358;margin:4px 0}#gwAudit select,#gwAudit button{background:#f7fafb;color:#174857;border:1px solid #c3d6db;padding:5px 4px;border-radius:5px;font:inherit;min-width:0}#gwAudit select{max-width:70%}#gwAudit button{cursor:pointer}#gwAudit button:hover,#gwAudit button[aria-pressed=true]{color:white;background:#096f6b}#gwAudit table{font-size:11.5px;width:100%;min-width:0;border-collapse:collapse;color:#234456;font-variant-numeric:tabular-nums;margin:5px 0}#gwAudit th,#gwAudit td{border:0;border-bottom:1px solid #d8e6e6;text-align:right;background:white;color:#234456;padding:3px 1px;white-space:normal;position:static}#gwAudit td:first-child,#gwAudit th:first-child{text-align:left}#gwAudit td button{line-height:1;padding:4px}#gFilters{display:flex;gap:4px;flex-wrap:wrap}#gCall{background:#e5f5f1;border-radius:6px;padding:8px;margin:7px 0;color:#135953}#gCall strong{display:block;font-size:19px}#gwAudit details{margin:7px 0;padding:5px 0;border:0;border-top:1px solid #d7e3e6;border-radius:0;background:white}#gwAudit summary{background:white;color:#144951;padding:3px;font-size:12px;cursor:pointer;font-weight:bold}#gTip{background:#f0f6f9;color:#234456;padding:7px;border-left:3px solid #2c8196;margin:6px 0}#gMonthBars{display:flex;gap:3px;margin:5px 0}#gwAudit #gMonthBars button{position:relative;flex:1;height:76px;padding:0;font-size:10px;display:grid;align-items:end;border:none}#gMonthBars i{position:absolute;left:15%;width:70%;background:#3b948f}#gMonthBars button[aria-pressed=true] i{background:#77eed0}#gMonthBars i.neg{background:#e59644}#gwAudit #gWarn{font-size:11px;color:#824820}#gCap{position:absolute;right:8px;bottom:12px;color:white;background:#0e2c3fed;border-radius:6px;padding:8px 11px;font-size:11px;max-width:72%;pointer-events:none}#gwAudit a{color:#00695d}#gBox{padding:12px;background:white;border-radius:9px}#gwAudit input{max-width:46%;margin:0}#gCols>div{min-width:0}@container (min-width:540px){#gCols{display:grid;grid-template-columns:1fr 1fr;gap:22px}#gwAudit table{font-size:13px}}
+</style>
+<small>港湾内の5排水路と護岸　／　独立した比較条件</small><h2>地下水で埋まる収支の差</h2>
+<div id="gFilters"><select id="gYear" aria-label="年度"></select><select id="gMonth" aria-label="月"></select><select id="gNu" aria-label="核種"><option>Cs-137</option><option>H-3</option></select></div>
+<style>
+#gSwitch{display:flex;gap:4px;margin:7px 0;flex-wrap:wrap}#gwAudit #gSwitch button{font-weight:bold;flex:auto;padding:6px 3px}
+#gInvest{background:#eff7f7;border-radius:7px;padding:8px;margin:6px 0}#gInvest h3{margin:2px 0 6px;font-size:14px;color:#105657}
+#gInvest .big{font-size:19px;font-weight:700;color:#09645f}#gInvest p{margin:6px 0}#gInvest hr{border:0;border-top:1px solid #bddadd}
+#gwAudit #gInvest table td,#gwAudit #gInvest table th{background:transparent}
+</style>
+<div id="gSwitch"><button data-v="routes">収支</button><button data-v="branch">34(6) 集水域</button><button data-v="sea">H-3 戻り</button></div>
+<div id="gInvest" hidden>
+<div id="gBranch" hidden>
+<h3>34(6) 東 ｜ 3・4号機側</h3>
+<small>2015年の集水図に基づく概略。現況の配管・採水位置には未確認の部分があります。</small>
+<label>採水日<select id="gBranchDate"></select></label>
+<div id="gRunoff"></div>
+<hr>
+<b>水はどこから来るか</b>
+<p>3・4号機の下屋、両号機のコントロール建屋、4号機廃棄物処理建屋と道路の雨水が候補。道路の集水境界は不明です。</p>
+<b>Cs-137はどこで加わるか</b>
+<p>屋根や道路からの流入に加え、枝管の堆積物や滞留水を検討。2014年12月のろ過前後は6,400 → 5,800 Bq/L。2018年の清掃・浄化材交換前後は10月12,000 → 12月203 Bq/L。</p>
+<small>高い濃度だけでは採水時の通水や地下水由来を判定できません。<a href="https://www.tepco.co.jp/nu/fukushima-np/roadmap/images/l150525_13-j.pdf#page=117" target="_blank" rel="noopener">集水図</a> ／ <a href="https://www.tepco.co.jp/decommission/information/committee/local_reconciliation/pdf/2019/l190110_03-j.pdf#page=71" target="_blank" rel="noopener">清掃記録</a></small>
+</div>
+<div id="gSea" hidden>
+<h3>放出期間の上昇分 ｜ H-3</h3>
+<small>年度は放出開始日で区分。月・核種は下の収支に適用。ここでは回を選び、上昇分を交換量で換算します。</small>
+<label>放出回<select id="gEvent"></select></label>
+<label>交換率 / 日<select id="gSeaRate"></select></label>
+<label>NDの置換率<select id="gSeaNd"></select></label>
+<div id="gReturned"></div>
+<small>同日採水した港外3点・港湾口・港内6点を比較。前後各28日の非放出時を基準とし、終了後3日を除外。間隔7日以内は共通の前後を使います。</small>
+<p>港口案は混合後の港口濃度差を流入水に代用。港内案は7区画の在庫差を保つ交換相当量。2案は足しません。既存収支への追加計上も行いません。</p>
+<small>負値は基準より低い状態です。再循環、他の流入、採水の偏りを含み、処理水の初回流入率とは区別します。</small>
+</div>
+</div>
+
+<div id="gCols"><div>
+<div id="gCall"></div><div id="gWarn"></div>
+<div id="gSummary"></div>
+<details id="gPlume"><summary>港外と港湾口 ｜ H-3と放出日程</summary><div id="gObserved"></div></details>
+<details id="gTrace"><summary>K排水路 ｜ 無雨時と枝の採水結果</summary><div id="gKstats"></div>
+<label>調査日<select id="gDates"></select></label><div id="gLocal"></div></details>
+<div id="gBreak"></div>
+<small>月別の直接流入差引後（億Bq）　緑は不足、橙は超過</small>
+<div id="gMonthBars"></div>
+<small>経路別の負荷（億Bq）　系統を選択</small>
+<div id="gRoute"></div><div id="gTip"></div>
+</div><div>
+<details open><summary>仮定を変更</summary>
+<label>基底分の地下水率 <input id="gShare" type="range" min="0" max="100" step="5" value="100"><output id="gPct"></output></label>
+<label>無雨基準<select id="gWeather"><option>東電 3日</option><option>東電 5日</option><option>浪江 3日</option></select></label>
+<label>基底成分<select id="gDry"><option>降雨日も持続</option><option>無雨日のみ</option></select></label>
+<label>検出限界未満<select id="gNd"><option value="0.5">限界の50%</option><option value="0.1">限界の10%</option><option value="1">限界の100%</option></select></label>
+<label>壁外の水頭差<select id="gHead"><option>固定 0.5 m</option><option>海側SDで代用</option><option>ドレンで代用</option><option>壁外なし</option></select></label>
+<label>壁経由の仮定<select id="gWall"><option value="0">未算入</option><option value="10">10 m³/日</option><option value="30">30 m³/日</option><option value="100">100 m³/日</option></select></label>
+<label>5・6号機側<select id="gNorth"><option value="0">未算入</option><option value="10">港内到達 10%</option><option value="50">港内到達 50%</option><option value="100">港内到達 100%</option></select></label>
+<label>港の必要量<select id="gMode"><option>8区画・総移出</option><option>港外月平均（旧混合）</option><option>港湾中央と同日・在庫</option><option>港外通常・日平均</option><option>港外通常・日中央値</option><option>港湾口・混合後参考</option></select></label>
+<label>交換率 / 日<select id="gRate"><option>0.44</option><option>0.10</option><option>0.20</option><option>0.30</option><option>0.40</option><option>0.60</option><option>0.80</option><option>1.00</option><option>1.29</option><option>2.00</option></select></label>
+<small>港外通常は迅速測定を除外。平均は2地点以上、中央値は3地点が揃う日を月3日以上必要とします。港湾口は混合後の参考値です。</small>
+<details id="gFitBox"><summary>交換率を別期間で検証 ｜ H-3</summary><div id="gFit"></div></details>
+<button id="gReset">初期条件</button> <button id="gCsv">月別CSV ↓</button>
+</details>
+<details open><summary>年度ごとの比較（億Bq）</summary><div id="gYears"></div><small>必要な入力が揃う月だけを合計。説明率は直接流入量を正の残差で割った値です。残差がゼロ以下なら算出しません。</small></details>
+<details><summary>何を数えたか</summary>基底分は既知の排水路合計に含まれます。直接流入だけを残差から引きます。壁外は物揚場・北端を港内へ、南は港外へと仮定。壁経由は海側4孔の月平均、5・6号機側は旧7ピット平均を仮定し、排水路とは別の水に限定します。旧収支との差はDの港内区分と週報補完です。旧Cは対象期間の独立した流量がなくBCに一本化。5・6号機排水路の月1回測定は港外参考。補正案は港湾口外3点中2点以上の平均と月平均在庫の前月差を使用。同日案は港湾中央と同じ日に採った港外試料に限定。港外水が強く影響する月の負値に注意。交換率の初期値は0.44/日。交流の実測値ではありません。東電の雨量補完は2026年11月26日まで。</details>
+</div></div></div>

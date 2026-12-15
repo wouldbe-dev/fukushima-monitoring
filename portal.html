@@ -1,51 +1,134 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>福島第一 ｜ 観測と解析</title>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>福島第一 ｜ 環境観測と解析</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#193743;font:14px/1.72 "Yu Gothic UI",Meiryo,system-ui,sans-serif;display:grid;grid-template-columns:230px minmax(0,1fr)}aside{background:#102d39;color:white;position:sticky;top:0;height:100vh;padding:28px 15px;overflow:auto}aside b{display:block;font-size:22px;letter-spacing:.06em}aside small{color:#9dc7ce;letter-spacing:.14em}aside header{padding:4px 13px 23px;border-bottom:1px solid #37525d}nav{margin:20px 0}nav a{display:block;color:#dbe8ec;padding:11px 12px;border-radius:7px;margin-bottom:4px}nav a.active,nav a:hover{color:white;background:#235968}nav i{font-style:normal;font-size:11px;color:#87bec7;margin-right:13px}aside footer{color:#afcbd2;font-size:12px;padding:16px 12px;border-top:1px solid #37525d}aside footer a{color:#b5eee0}a{text-decoration:none;color:#07695f}a:hover{text-decoration:underline}main{padding:28px clamp(18px,3vw,54px);max-width:1580px;width:100%;margin:auto;align-self:start;min-width:0}h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:.03em}h2{font-size:18px;margin:23px 0 10px}h3{font-size:16px}p{margin:6px 0;color:#516975}.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,256px),1fr));gap:14px;margin:15px 0}.panel,.item,details{padding:17px 19px;background:white;border:1px solid #d8e3e5;border-radius:10px}.item{display:block;color:inherit;transition:border-color .2s}.item:hover{border-color:#158d80;text-decoration:none}.item h3{margin-top:10px}.item span:last-child{color:#00786c}.tag{display:inline-block;font-weight:600;font-size:12px;background:#e8f0f1;padding:2px 8px;border-radius:5px;color:#455e68}.実測値{background:#e3efff;color:#215690}.算出値{background:#daf4e9;color:#156847}.仮説{background:#efe9ff;color:#614493}.推定値{background:#fff0d6;color:#855010}.要検証{background:#ffe6df;color:#993922}.未確認{background:#e9edef;color:#4b5c67}.hero{background:#103e4b;color:white;padding:22px 25px;border-radius:12px;margin:18px 0;display:grid;grid-template-columns:1fr 1fr;gap:25px;align-items:center}.hero p{color:#c7dfe4}.hero a{color:#8ce6d1}.hero h2{margin:6px 0;font-size:22px}.hero svg{width:100%;display:block}.hero small{color:#a7d2da}button,input,select,.btn{font:inherit;background:#fff;border:1px solid #bfd0d6;padding:7px 12px;border-radius:6px;color:#15545b;max-width:100%}input{width:300px}button,.btn{cursor:pointer}.btn{display:inline-block;background:#056d64;color:white;border-color:transparent}.scroll{overflow:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #dfe8eb;vertical-align:top}th{white-space:nowrap;color:#55707c}td small{display:block;color:#63808a}summary{cursor:pointer;font-weight:bold}details{margin:10px 0}details p{white-space:pre-wrap}article{max-width:950px}article a{text-decoration:underline}article p{margin:12px 0}article h1{font-size:23px}.suite{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}.suite a{background:#e2edef;color:#275464;padding:5px 10px;border-radius:5px;font-size:13px}.suite a.sel{background:#0d6c64;color:white}iframe{width:100%;border:1px solid #b8cacf;background:#fff;border-radius:8px;display:block;height:calc(100vh - 178px);min-height:520px;margin:10px 0}.focus aside{display:none}.focus{grid-template-columns:100%}.focus main{padding:8px;max-width:none}.focus iframe{height:calc(100vh - 66px)}.focus .suite,.focus #desc{display:none}.focus h1{font-size:17px}.muted{color:#5c7782;font-size:12px}.warning{background:#fff6e5;border:1px solid #f3deb0;padding:10px 15px;border-radius:7px;color:#795321}.legend{margin-top:20px;display:flex;gap:6px;flex-wrap:wrap}.legend span{white-space:nowrap}#list a{overflow-wrap:anywhere}dl{display:grid;grid-template-columns:110px 1fr;gap:9px}dt{font-weight:bold}dd{margin:0}pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere}
-@media(max-width:880px){body{display:block}aside{height:auto;position:static;padding:10px}aside header{padding:0 6px;border:none}aside b{font-size:18px}aside footer,aside small{display:none}nav{display:flex;overflow:auto;white-space:nowrap;margin:6px 0 0}nav a{padding:6px 9px;margin:0}nav i{display:none}.hero{grid-template-columns:1fr}main{padding:14px}h1{font-size:21px}iframe{height:78vh}}
+*{box-sizing:border-box}
+body{margin:0;color:#193843;background:#f6f8f7;font:16px/1.65 "Yu Gothic UI",Meiryo,system-ui,sans-serif}
+.mast{background:#113b41;color:#fff}
+.mast-inner,main{width:min(1160px,100%);margin:auto;padding-inline:clamp(16px,4vw,48px)}
+.mast-inner,.row,.actions,.utility,.crumb{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.mast-inner,.row{justify-content:space-between}
+.mast-inner{min-height:64px;padding-block:12px}
+.brand{font-weight:700;font-size:19px;letter-spacing:.04em}
+.utility{gap:20px}.utility a{color:#e0f3ee;font-size:14px}
+a{color:#07695f;text-underline-offset:4px}
+main{padding-block:26px 56px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3.4vw,38px);line-height:1.45}
+h2{margin:25px 0 12px;font-size:20px}
+p{margin:8px 0;color:#425d66}
+.lead{max-width:48em;margin:10px 0 24px}
+.crumb{font-size:14px;margin-bottom:16px;color:#567078}
+.topics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.topic,.item{display:block;background:#fff;color:inherit;text-decoration:none;border:1px solid #ccdad6;border-radius:10px}
+.topic:hover,.item:hover{border-color:#147467;background:#f0f7f4}
+.topic:hover h2,.item:hover strong{text-decoration:underline;text-underline-offset:4px}
+.topic{display:flex;flex-direction:column;align-items:start;padding:22px;border-top:4px solid #347873}
+.topic h2{font-size:23px;margin:0 0 4px}
+.topic p{flex:1;margin:4px 0 20px}
+.metric{font-size:14px;color:#435d63;border-top:1px solid #dce5e1;padding-top:12px;width:100%}
+.go{color:#07695f;font-weight:600;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:10px;margin:12px 0 20px}
+.item{padding:15px 17px}.item strong{display:block;font-size:17px}.item p{font-size:14px;margin:5px 0 0}
+.tag{display:inline-block;font-size:12px;border-radius:4px;padding:1px 7px;background:#e3ebea;color:#344c50}
+.実測値{background:#e4effb;color:#205389}.算出値{background:#daf4e9;color:#156847}.仮説,.推定値{background:#f0eafa;color:#604582}.要検証{background:#fff0d6;color:#784910}
+.panel,details{padding:15px 18px;margin:12px 0;background:white;border:1px solid #d6e0de;border-radius:8px}
+.panel h3{margin:10px 0 0}summary{cursor:pointer;font-weight:bold}details p,pre{white-space:pre-wrap}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #dfe8eb;vertical-align:top}th{white-space:nowrap}td small{display:block;color:#526b71}#list a,pre,dd{overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 15px}dt{font-weight:bold}dd{margin:0}
+pre{font:inherit}.muted{font-size:14px}.warning{background:#fff5de;padding:10px 15px;border-radius:6px;color:#705019;font-size:14px}
+.chart{background:#16444c;border-radius:8px;padding:14px;max-width:550px}.chart svg{width:100%;display:block}
+.actions{gap:15px}input,select,button{max-width:100%;font:inherit;border:1px solid #a9c0c0;padding:6px 10px;background:white;color:#154a48}button{cursor:pointer}
+iframe{width:100%;height:78vh;min-height:340px;display:block;border:1px solid #b6cbc7;border-radius:8px;background:white;margin-top:12px}
+.focus .mast,.focus .crumb,.focus #desc{display:none}.focus main{max-width:none;width:100%;padding:8px}.focus h1{font-size:18px}.focus iframe{height:calc(100dvh - 72px)}
+@media(max-width:760px){.topics{grid-template-columns:1fr;gap:10px}.topic{padding:15px 17px}.topic h2{font-size:20px}.topic p{margin-bottom:8px}.metric{padding-top:7px}.go{margin-top:5px}.mast-inner{gap:4px 16px}.utility{gap:14px}main{padding-block:18px 40px}}
 </style>
-<aside><header><small>1F　/　MONITORING</small><b>福島第一</b>環境観測と解析</header><nav id="nav"></nav><footer id="stamp"></footer></aside>
-<main id="view"></main>
+</head>
+<body>
+<header class="mast"><div class="mast-inner"><span class="brand">福島第一モニタリング</span><nav class="utility" aria-label="資料"><a href="#6">解析手法・出典</a><a href="#7">更新状況・CSV</a></nav></div></header>
+<main id="view" tabindex="-1"></main>
+
 <script>
 const D=/*DATA*/, el=id=>document.getElementById(id),v=el('view');
-const groups=['総合ダッシュボード','観測データ','3D空間モデル','地下水・汚染分布','海洋放出量・収支','個別調査・仮説','解析手法・出典','データ管理'];
+const groups=['観測と解析の全体像','観測記録','3Dで位置を確認','護岸の地下水','港湾の収支','個別調査と仮説','解析手法・出典','更新状況・CSV'];
 const model='Fukushima-1F-3D.html',dash='Integrated-dashboard.html',wide='shore.html#wide';
 const tools={
 map:[1,'海側の観測地図',dash+'#seaside_map','実測値','護岸から沿岸20kmまで。採水地点と濃度を確認。'],
 water:[1,'水質・水位の時系列','water.html','実測値','井戸・建屋ごとに検索。図から読み取った水位は概算。'],
 plant:[1,'建屋・排水・設備',dash+'#plant','実測値','廃炉・汚染水対策と排水の記録。'],
 fish:[1,'魚介類・海藻',dash+'#overview','実測値','港内外の比較と生物試料の核種分析。'],
-three:[2,'1〜4号機の地下構造',model,'推定値','建屋、トレンチ、遮水壁、観測孔の位置関係。'],
-wide:[2,'5・6号機と港湾の広域3D',wide,'算出値','港内外の月平均を立体柱で比較。柱の高さは濃度。'],
-core:[2,'No.1-6 の管路とコア',model+'#toLocal','推定値','観測孔付近の断面と深度の根拠。'],
+k346:[3,'34(6)の集水域と先行降雨','Fukushima-Coast-3D.html#branch','調査','3・4号機側の集水候補と採水日別の濃度を確認。'],
+returnH3:[4,'放出期間中の港内H-3','Fukushima-Coast-3D.html#sea','試算','港外・港湾口・港内の濃度差と交換率による感度を比較。'],
+budget3d:[3,'排水路と護岸の地下水収支','Fukushima-Coast-3D.html#budget','試算','5排水路の内数と護岸からの直接流入を区別。'],
+gwater:[4,'地下水で説明できる残差','shore.html#gwAudit','試算','5排水路と護岸の月別収支、港外水の影響。'],
+mono:[3,'物揚場排水路と地下水','Fukushima-Coast-3D.html#mono','試算','2021年の分岐と降雨・流量・核種別負荷の推移。'],
+quay:[3,'物揚場と遮水壁外からの寄与','Fukushima-Coast-3D.html#quay','仮説','直接地下流出の比較と、物揚場排水路・海水の検証。'],
+north56:[3,'5・6号機の地下水と港内負荷','Fukushima-Coast-3D.html#gw','仮説','水質原表と地形、揚水条件から北側の寄与を比較。'],
+coast:[3,'1〜6号機・専用港の地下構造','Fukushima-Coast-3D.html','概念図','5・6号機の地下部と専用港、希釈設備から沖合の放水口まで。'],
+three:[3,'1〜4号機の地下構造',model,'推定値','建屋、トレンチ、遮水壁、観測孔の位置関係。'],
+map3d:[1,'観測地図の濃度柱（試作）','map3d.html','実測値','5図面でCs-137を比較。2026年9〜11月の保存版。各月の最終報告値を対数表示し、月平均ではありません。'],
+wide:[4,'海水交換率と港湾の濃度分布',wide,'算出値','港内外の月平均濃度を3Dで比較。海水交換率の設定は経路別収支と地下水の逆算にも反映します。'],
+core:[3,'No.1-6 の管路とコア',model+'#toLocal','推定値','観測孔付近の断面と深度の根拠。'],
 flow:[3,'地下水の仮想流線',model+'#flow','仮説','揚水回収と下方移行のシナリオを比較。'],
 path:[3,'採水深度への移動経路',model+'#pathsOpen','仮説','浅部の汚染が採水位置に届く条件を検討。'],
 building:[3,'建屋と護岸の照合',model+'#bwOpen','要検証','滞留水の組成と水位差を比較。'],
 budget:[4,'複数経路の月別収支','shore.html#many','推定値','排水・地下水・底土の寄与を仮定ごとに変更。'],
-exchange:[4,'海水交換率の検証',wide,'要検証','条件変更は経路別収支と地下水逆算にも反映。'],
 base:[4,'従来の海洋流出推計',dash+'#port_leakage','推定値','8区画の基準値、上下端とCNIC法を比較。'],
 bed:[4,'海底土と浮遊物質','shore.html#mass','推定値','被覆、再堆積、浮遊物質とろ過前後の測定。'],
 study:[5,'No.1-6 の高濃度',model+'#studyOpen','要検証','施工・気象・水位とCs-137の対照。'],
 samples:[5,'試料と依頼番号',model+'#audit16','要検証','定例採水と追加調査を区別。'],
-oct:[5,'2026年10月9日の3孔',model+'#oct','要検証','No.1-6、1-11、1-12 の変化を照合。'],
+oct:[5,'2026年10月9日の3孔',model+'#oct','実測値','10月6日と9日の定例採水を比較。下の3D画面には混合を仮定した試算も含みます。'],
 refs:[6,'構造復元の根拠',model+'#refs','推定値','図面と復元上の注意。'],
 method:[6,'地下水の計算方法',model+'#methodOpen','仮説','流線の前提と濃度補間。'],
 source:[6,'データソース一覧',dash+'#sources','実測値','原資料と取得状況を確認。']};
-const tag=s=>'<span class="tag '+s+'">'+s+'</span>',card=id=>{const [g,t,u,b,d]=tools[id];return '<a class="item" href="#'+id+'">'+tag(b)+'<h3>'+t+'</h3><p>'+d+'</p><span>開く →</span></a>'},cards=ids=>'<div class="grid">'+ids.map(card).join('')+'</div>',ids=g=>Object.keys(tools).filter(k=>tools[k][0]===g),head=t=>'<h1>'+t+'</h1>',link=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+' ↗</a>';
-const legend='<div class="legend">'+['実測値','算出値','推定値','仮説','未確認','要検証'].map(tag).join('')+'</div><p class="muted">分類は各画面の主な内容を示します。画面内には異なる種類のデータも含まれます。</p>';
 function plot(){
  const y=t=>142-t*260,x=i=>41+i*348/(D.graph.length-1);
  return '<svg viewBox="0 0 410 165" role="img" aria-label="潮位指標と既存の交換率の比較">'+[.44,.2,0].map(k=>'<path d="M40 '+y(k)+'H392" stroke="'+(k===.44?'#ffcb7a':'#48717b')+'" stroke-dasharray="4 3"/><text x="3" y="'+(y(k)+4)+'" fill="#c6dde0" font-size="11">'+k+'</text>').join('')+'<text x="388" y="19" text-anchor="end" fill="#ffcb7a" font-size="11">従来の仮定　0.44 /日</text>'+D.graph.map(([m,t],i)=>t==null?'':'<rect x="'+(x(i)-3)+'" y="'+y(t)+'" width="6" height="'+(142-y(t))+'" fill="#59cfc1"><title>'+m+'　'+t.toFixed(3)+'</title></rect>').join('')+'<text x="40" y="159" fill="white" font-size="11">'+D.graph[0][0]+'</text><text x="392" y="159" text-anchor="end" fill="white" font-size="11">'+D.last+'</text></svg>'
 }
-function home(){
- v.innerHTML='<div class="row">'+head('観測と解析の入口')+'<a class="btn" href="#7">資料を検索 →</a></div><p>港湾収支の収録月　'+D.first+' 〜 '+D.last+'　｜　地点索引 '+D.sites+' 系列　｜　調査テーマ '+new Set(D.reg.map(r=>r.ID)).size+' 件</p><div class="hero"><div><small>更新集計　／　港湾口のH-3</small><h2>港湾口の H-3 はいつ高いか</h2><p>比較した '+D.events+' 回のうち '+D.rise+' 回で、放出期間の平均が前後の期間を上回りました。海水の流向や起源は未確認です。</p><a href="#review">当初の検証記録を読む →</a></div><div><small>小名浜の潮位から求めた容積比　／　月平均・日⁻¹</small>'+plot()+'<small>往復する水を含みます。実効交換率は未確定です。</small></div></div><h2>よく使う画面</h2>'+cards(['water','three','wide','flow','budget','study'])+'<div class="row"><a href="#5">仮説と反証の一覧 →</a><a href="#6">計算方法・原資料 →</a></div>'+legend+notice()
+const topics=[
+ {id:1,description:'海側の採水地点、井戸や建屋の水質・水位、魚介類の測定結果を確認できます。',
+  metric:'地点索引　'+D.sites+' 系列',action:'観測値を見る'},
+ {id:3,description:'建屋・護岸の位置と採水深度を照合し、地下水の変化を説明する仮説を検討できます。',
+  metric:'個別調査　No.1-6 と周辺の観測孔',action:'構造と調査を見る'},
+ {id:4,description:'排水・地下水・海底土からの寄与を試算し、海水交換の仮定で結果がどう変わるか比較できます。',
+  metric:'月別収支　'+D.first+' 〜 '+D.last,action:'収支の推計を見る'}
+];
+const tag=s=>'<span class="tag '+s+'">'+s+'</span>';
+const head=t=>'<h1>'+t+'</h1>';
+const link=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+' ↗</a>';
+function item(id,title,description){
+ return '<a class="item" href="#'+id+'"><strong>'+title+' →</strong><p>'+description+'</p></a>'
 }
-function notice(){return D.status.issues||D.failed.length?'<p class="warning">水質取得ログの注意 '+D.status.issues+' 件　'+(D.failed.length?'保存データを使用　'+D.failed.join('、'):'')+'　<a href="#7">取得状況を見る →</a></p>':''}
+function cards(keys){
+ return '<div class="grid">'+keys.map(k=>item(k,tools[k][1],tools[k][4])).join('')+'</div>'
+}
+function home(){
+ v.innerHTML=head('観測と解析の全体像')+
+  '<p class="lead">福島第一の敷地から港外まで、測定された値と、その値を使った地下水・港湾の解析をたどれます。</p>'+
+  '<div class="topics">'+topics.map(t=>'<a class="topic" href="#'+t.id+'"><h2>'+groups[t.id]+'</h2><p>'+t.description+'</p><span class="metric">'+t.metric+'</span><span class="go">'+t.action+' →</span></a>').join('')+'</div>'+notice(true);
+}
+function notice(withLink=false){
+ if(!D.status.issues&&!D.failed.length)return '';
+ const warnings=[];
+ if(D.status.issues)warnings.push('水質の取得ログに注意が '+D.status.issues+' 件あります。');
+ if(D.failed.length)warnings.push('保存データを使用した項目：'+D.failed.join('、'));
+ return '<p class="warning">'+warnings.join('　')+(withLink?'　<a href="#7">取得状況を確認</a>':'')+'</p>'
+}
+function portResults(){
+ return '<details><summary>港湾口の H-3 と潮位指標の集計を見る</summary>'+
+  '<h3>放出期間と前後の港湾口 H-3</h3><p>比較できた '+D.events+' 回のうち '+D.rise+' 回で、放出期間の平均が前後の期間を上回りました。海水の流向や起源は未確認です。</p>'+
+  '<h3>小名浜の潮位から求めた容積比（月平均・日⁻¹）</h3><div class="chart">'+plot()+'</div><p>往復する水を含みます。実効交換率は未確定です。</p></details>'
+}
+
 function hypotheses(){
  v.insertAdjacentHTML('beforeend','<div class="row"><h2>仮説台帳</h2><a href="hypotheses.csv">台帳 CSV ↓</a></div><p>根拠と限界を一緒に確認します。評価日は資料の採取日とは異なります。</p><select id="filter" aria-label="判定で絞る"><option value="">すべての判定</option><option>仮説</option><option>未確認</option><option>要検証</option></select><div id="reg"></div>');
  (el('filter').onchange=()=>{el('reg').innerHTML=D.reg.filter(r=>!el('filter').value||r.判定===el('filter').value).map(r=>'<details><summary>'+tag(r.判定)+'　'+r.ID+'　'+r.仮説+'</summary><dl>'+['根拠','反証と限界','次の確認','経緯','評価日'].map(k=>'<dt>'+k+'</dt><dd>'+r[k]+'</dd>').join('')+'</dl>'+link(r.資料,'根拠資料')+'　　 <a href="#'+r.画面+'">関連画面 →</a></details>').join('')})()
 }
 function library(){
- v.innerHTML=head(groups[7])+'<p>「再集計」はローカル更新時に再作成する表です。「保存版」は調査時点の控えで、最新画面と設定や期間が異なる場合があります。</p>'+notice()+'<details><summary>取得状況と更新手順　｜　水質ログ '+D.status.checked+'</summary><p>採用した水質原表　'+(D.status.used||'保存版')+'　'+(D.status.usedCount??'—')+' 件。直近の取得試行は水質計画 '+D.status.plans+' 件、読み込み '+D.status.loaded+' 件。潮位指標の最終月 '+D.tide+'。欠測をゼロとは扱いません。</p>'+D.issues.map(([u,t])=>'<p>'+(u?link(u,'取得元'):'分析計画')+'　'+(t==='empty export, old rows kept'?'取得結果が空のため過去の値を保持':t)+'</p>').join('')+'<p>更新には展開したフォルダの Update-Water.cmd を使い、終了後に index.html を再読み込みしてください。既存の一部データは別途更新が必要です。</p><pre id="guide"></pre></details><div class="row"><h2>分析データ</h2><input id="search" type="search" placeholder="地点・核種・ファイル名を検索" aria-label="資料を検索"></div><div class="scroll"><table><thead><tr><th>内容・CSV</th><th>行数</th><th>更新区分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>過去の画像と補助ファイル</summary><p>画面確認用の保存画像です。最新の結果は各解析画面で確認してください。</p>'+D.imageNames.map(u=>link(u,u)).join('　')+(D.glb?link('Fukushima-1F-3D.glb','静的な3D形状'):'')+'<p>旧名 Water-points.html と Update-3D.cmd は互換用です。標準は water.html と Update-Water.cmd です。</p></details>';
+ v.innerHTML=head(groups[7])+'<p>「再集計」はローカル更新時に再作成する表です。「保存版」は調査時点の控えで、最新画面と設定や期間が異なる場合があります。</p>'+notice()+'<details><summary>取得状況と更新手順　｜　水質ログ '+D.status.checked+'</summary><p>採用した水質原表　'+(D.status.used||'保存版')+'　'+(D.status.usedCount??'—')+' 件。直近の取得試行は水質計画 '+D.status.plans+' 件、読み込み '+D.status.loaded+' 件。潮位指標の最終月 '+D.tide+'。取得確認日・最終観測日・サイト公開日は別です。ログの注意件数は未採用の計画数とは限りません。欠測をゼロとは扱いません。</p>'+D.issues.map(([u,t])=>'<p>'+(u?link(u,'取得元'):'分析計画')+'　'+(t==='empty export, old rows kept'?'今回の取込対象は0件。原表の有無や前回値の使用はこのログだけでは判定できません。':t)+'</p>').join('')+'<p>更新用の配布一式では Update-Water.cmd を実行し、終了後に index.html を再読み込みします。既存の一部データは別途更新が必要です。</p><pre id="guide"></pre></details><div class="row"><h2>分析データ</h2><input id="search" type="search" placeholder="地点・核種・ファイル名を検索" aria-label="資料を検索"></div><div class="scroll"><table><thead><tr><th>内容・CSV</th><th>行数</th><th>更新区分</th></tr></thead><tbody id="list"></tbody></table></div><details><summary>過去の画像と補助ファイル</summary><p>画面確認用の保存画像です。最新の結果は各解析画面で確認してください。</p>'+D.imageNames.map(u=>link(u,u)).join('　')+(D.glb?link('Fukushima-1F-3D.glb','静的な3D形状'):'')+'<p>旧名 Water-points.html と Update-3D.cmd は互換用です。標準は water.html と Update-Water.cmd です。</p></details>';
  el('guide').textContent=D.guide;
  if(/^https?:/.test(location.protocol)){
  el('guide').textContent='GitHub Actions で火曜・金曜 07:00 JST に更新を予定。取得不能時は保存データを使用する場合があります。保存版CSVと検証記録は調査時点の値です。';
@@ -53,21 +136,67 @@ function library(){
  }
  (el('search').oninput=()=>{const q=el('search').value.trim().toLowerCase();el('list').innerHTML=D.files.filter(r=>r.join(' ').toLowerCase().includes(q)).map(([t,u,n,b])=>'<tr><td><a href="'+u+'">'+t+' ↓</a><small>'+u+'</small></td><td>'+n.toLocaleString()+'</td><td>'+tag(b)+'</td></tr>').join('')||'<tr><td>一致する資料はありません</td></tr>'})()
 }
-function route(){
- const id=location.hash.slice(1)||'0',t=Object.hasOwn(tools,id)?tools[id]:null,g=t?t[0]:id==='review'?6:/^[0-7]$/.test(id)?+id:0;
- document.body.classList.remove('focus');el('nav').innerHTML=groups.map((s,i)=>'<a class="'+(g===i?'active':'')+'" href="#'+i+'"><i>0'+(i+1)+'</i>'+s+'</a>').join('');
- if(t){
- v.innerHTML='<div class="row">'+head(t[1])+'<div><a href="#'+g+'">一覧へ</a>　'+link(t[2],'別画面')+'　<button id="focus">拡大</button></div></div><p id="desc">'+tag(t[3])+'　'+t[4]+'</p><div class="suite">'+ids(g).map(k=>'<a class="'+(id===k?'sel':'')+'" href="#'+k+'">'+tools[k][1]+'</a>').join('')+'</div><iframe title="'+t[1]+'" src="'+t[2]+'"></iframe>';
- el('focus').onclick=()=>{el('focus').textContent=document.body.classList.toggle('focus')?'戻す':'拡大'}
- }else if(id==='review'){v.innerHTML='<a href="#6">← 解析手法・出典</a><p class="warning">保存版の検証記録です。本文中の初期条件と集計期間は作成当時のものです。現行の共通基準は「解析手法・出典」で確認できます。</p><article>'+D.review+'</article>'}
- else if(!g)home();else if(g===7)library();else{
- v.innerHTML=head(groups[g])+cards(ids(g));
- if(g===5)hypotheses();
- if(g===6)v.insertAdjacentHTML('beforeend','<a class="btn" href="#review">海水交換・収支の検証記録を読む</a><h2>数値を比較する前に</h2><div class="panel"><p>従来推計は交換率 0.44/日と8区画を使用。共通基準は8区画・ND半値・月実日数。外海流入、在庫差、沈積は初期値で補正しません。広域解析では5・6号機側の除外を選択できます。</p><p>総流出 − 外海からの流入 ＋ 水中在庫の変化 ＝ 必要な正味供給。差額には未計上の経路と測定・モデル誤差が含まれます。</p><p>流量30 m³/日は比較用の仮定。孔深、採水深度、地下水の流入深度は別の量です。</p></div>');
- v.insertAdjacentHTML('beforeend',legend)
+function themePage(g){
+ v.innerHTML=head(groups[g]);
+ switch(g){
+ case 1:
+  v.insertAdjacentHTML('beforeend','<h2>地点と時系列</h2>'+cards(['map','water','map3d'])+'<h2>設備と生物試料</h2>'+cards(['plant','fish']));
+  break;
+ case 2:
+  v.insertAdjacentHTML('beforeend',cards(['coast','budget3d','k346','returnH3','mono','quay','north56','three','core','map3d','wide']));
+  break;
+ case 3:
+  v.insertAdjacentHTML('beforeend','<h2>観測からたどる</h2><div class="grid"><a class="item" href="No1-6.html"><strong>No.1-6のCs-137はいつから上がったか →</strong><p>工事前の長期上昇と、試料から判断できる範囲。</p></a>'+
+   item('oct','2026年10月9日、周辺3孔はどう変化したか','10月6日との比較を、採水時刻と核種ごとに確認。')+'</div><h2>地下構造と水の動き</h2>'+cards(['coast','budget3d','k346','returnH3','mono','quay','north56','three','core','building','flow','path'])+'<a href="#5">個別調査と仮説台帳 →</a>');
+  break;
+ case 4:
+  v.insertAdjacentHTML('beforeend','<p class="lead">まず選択月のH-3とCs-137の収支を確認し、交換率や供給経路の仮定を変えて比較できます。</p><a href="#gwater">地下水の寄与を見る →</a>　<a href="shore.html">月別収支を別画面で開く →</a><iframe title="選択月の港湾収支" src="shore.html"></iframe>'+
+   '<details><summary>個別の解析と従来法の比較</summary>'+cards(['returnH3','k346','gwater','budget','wide','bed','base'])+'</details>'+portResults());
+  break;
+ case 5:
+  v.insertAdjacentHTML('beforeend','<p><a href="No1-6.html">No.1-6の長期上昇を読む →</a></p>'+cards(['study','samples','oct']));
+  hypotheses();
+  break;
+ case 6:
+  v.insertAdjacentHTML('beforeend',cards(['source','refs','method'])+
+   '<h2>港湾収支の共通基準</h2><div class="panel"><p>従来推計は交換率 0.44/日と8区画を使用。共通基準は8区画・ND半値・月実日数。外海流入、在庫差、沈積は初期値で補正しません。広域解析では5・6号機側の除外を選択できます。</p><p>総流出 − 外海からの流入 ＋ 水中在庫の変化 ＝ 必要な正味供給。差額には未計上の経路と測定・モデル誤差が含まれます。</p><p>流量30 m³/日は比較用の仮定。孔深、採水深度、地下水の流入深度は別の量です。</p><a href="#review">海水交換・収支の検証記録（保存版） →</a></div>');
  }
+}
+function detail(t){
+ v.innerHTML='<div class="row">'+head(t[1])+'<div class="actions">'+link(t[2],'別画面で開く')+'<button id="focus" aria-pressed="false">拡大</button></div></div>'+
+  '<p id="desc">'+tag(t[3])+'　'+t[4]+'</p><iframe title="'+t[1]+'" src="'+t[2]+'"></iframe>';
+ if(t===tools.oct)el('desc').insertAdjacentHTML('beforeend','<br>Cs-137はNo.1-11で3.18から355.8 Bq/Lへ、No.1-12で247.6から436.8 Bq/Lへ上昇しました。一方、No.1-6では685,100から542,500 Bq/Lへ低下しました。採水時刻が異なるため、変動の順序や水の移動方向は未確認です。　<a href="October9-pairs.csv">3孔の採水時刻・核種別の値（CSV）</a>');
+ el('focus').onclick=()=>{
+  const expanded=document.body.classList.toggle('focus');
+  el('focus').textContent=expanded?'元のサイズに戻す':'拡大';
+  el('focus').setAttribute('aria-pressed',String(expanded))
+ }
+}
+function route(){
+ const hash=location.hash.slice(1);
+ const id=hash==='exchange'?'wide':hash;
+ const t=Object.hasOwn(tools,id)?tools[id]:null;
+ const g=t?t[0]:id==='review'?6:/^[0-7]$/.test(id)?Number(id):0;
+ document.body.classList.remove('focus');
+ if(t)detail(t);
+ else if(id==='review')v.innerHTML='<p class="warning">保存版の検証記録です。本文中の初期条件と集計期間は作成当時のものです。</p><article>'+D.review+'</article>';
+ else if(g===7)library();
+ else if(g)themePage(g);
+ else home();
+ if(g){
+  const parents=['<a href="#0">全体像</a>'];
+  if(g===5)parents.push('<a href="#3">'+groups[3]+'</a>');
+  if(t||id==='review')parents.push('<a href="#'+g+'">'+groups[g]+'</a>');
+  if(['study','samples','core'].includes(id))parents.push('<a href="No1-6.html">No.1-6の長期上昇</a>');
+  v.insertAdjacentHTML('afterbegin','<nav class="crumb" aria-label="上位の画面">'+parents.join('<span aria-hidden="true">›</span>')+'</nav>')
+ }
+ document.title=(t?t[1]:id==='review'?'海水交換・収支の検証記録':groups[g])+' ｜ 福島第一モニタリング';
+ if(route.rendered)v.focus({preventScroll:true});
+ route.rendered=true;
  scrollTo(0,0)
 }
-el('stamp').innerHTML=(location.protocol==='file:'?'ローカル統合版':'GitHub Pages 統合版')+'<br>水質採用分　'+(D.status.used||"保存版")+'<br><a href="#7">更新方法と取得状況 →</a>';
-addEventListener('hashchange',route);route();
-</script></html>
+addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>

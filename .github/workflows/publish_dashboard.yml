@@ -13,7 +13,8 @@ on:
       - '*.html'
       - '*.js'
       - '*.css'
-      - 'hypotheses.csv'
+      - '*.csv'
+      - '*.json'
       - 'requirements.txt'
       - 'docs/robots.txt'
       - '.github/workflows/publish_dashboard.yml'
@@ -65,6 +66,7 @@ jobs:
         if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
         run: |
           python fetch_seaside.py || echo '海水・護岸' >> cache/refresh-errors.txt
+          python fetch_tracer.py || echo 'K排水路・港口の分析計画' >> cache/refresh-errors.txt
           python fetch_exchange.py || echo '潮位・風・取水' >> cache/refresh-errors.txt
           python sediment.py || echo "底土" >> cache/refresh-errors.txt
           python fetch_levels.py || echo "水位" >> cache/refresh-errors.txt
@@ -93,6 +95,10 @@ jobs:
           python build_site.py --out docs
           test -s docs/Fukushima-1F-3D.html
           test -s docs/shore.html
+          test -s docs/Fukushima-Coast-3D.html
+          test -s docs/gw-346.csv
+          test -s docs/gw-reentry.csv
+          test -s docs/H3-known-check.csv
           test -s docs/exchange-monthly.csv
           test -s docs/Integrated-dashboard.html
           test -s docs/water.html

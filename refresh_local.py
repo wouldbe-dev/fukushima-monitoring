@@ -13,7 +13,8 @@ if "--offline" not in sys.argv:
     from fetch_levels import update_levels
     from sediment import update_sediment
     from fetch_exchange import update as update_exchange
-    for fetch in (update_levels,update,update_sediment,update_exchange):
+    from fetch_tracer import update_tracer
+    for fetch in (update_tracer,update_levels,update,update_sediment,update_exchange):
         try:fetch()
         except Exception as exc:
             failed.append(fetch.__name__)

@@ -1,0 +1,42 @@
+<style>
+#northPanel{font-size:12px}#northPanel label{justify-content:space-between}#northPanel select{padding:4px;color:#124652;background:white;border:1px solid #a8bfbb;border-radius:4px;max-width:68%}#northPanel input{width:105px}#northPanel output{font-variant-numeric:tabular-nums;font-weight:700}#northPanel small{font-size:11px;display:block;color:#416170}#northPanel details{margin-top:10px;border-top:1px solid #cfdfde;padding-top:8px;font-size:12px}#northPanel table{width:100%;border-collapse:collapse;font-size:11px}#northPanel td,#northPanel th{text-align:right;border-bottom:1px solid #e3ebea;padding:3px 1px}#northPanel td:first-child,#northPanel th:first-child{text-align:left}#answer{background:#e5f3ef;border-radius:7px;padding:9px;margin:8px 0}#answer strong{font-size:21px;color:#066658}#gwKey{position:absolute;bottom:10px;right:9px;background:#0c2b3deb;color:#eefafa;padding:6px 9px;border-radius:6px;font-size:11px;pointer-events:none}#ramp{height:6px;border-radius:5px;background:linear-gradient(to right,#3679ab,#55ddd1,#ffcb57)}#northPanel button{font-size:12px;padding:4px 7px}#northPanel a{color:#05665d}
+</style>
+<small>北側の地下水　／　仮定による試算</small><h2>港内に届く量は？</h2>
+<label>基準期間<select id="fy"></select></label>
+<label>港の範囲<select id="area"><option value="3">開渠を除く7区画</option><option value="4">従来の8区画</option></select></label>
+<div id="answer"></div>
+<small>表の％は総移出量との比較。海底からの直接測定値ではありません。</small>
+<label>地図の核種<select id="nu"><option>Cs-137</option><option>H-3</option><option>全β</option></select></label>
+<p>地図は2017〜18年の7ピットの平面補間。点を選ぶと採水値を表示します。矢印は仮定した水頭での流れです。</p>
+<div id="sampleInfo"></div>
+<label>水質の仮定<select id="source"><option value="pit">復旧前7ピット平均</option><option value="sd">同年度の中継タンク</option></select></label>
+<label>NDの代入率<select id="nd"><option value="0.5">限界の50%</option><option value="0.1">限界の10%</option><option value="1">限界の100%</option></select></label>
+<div id="params"></div><button id="restore">試算条件を戻す</button>
+<details open><summary>港内への移行率を変えて比較</summary><div id="sensitivity"></div></details>
+<details open><summary>海水で検証 ｜ 同じ採水日で比較</summary>
+<label>比較地点<select id="seaSite"><option value="port_in_north">港湾内北側</option><option value="port_shikiritei">仕切堤南</option><option value="port_mouth">港湾口</option></select></label>
+<div id="pairResult"></div>
+<p>5号機取水口前と比較地点の日平均を同日で照合。NDは0〜限界値の区間として比較し、重なる日は判別不能。濃度の大小だけで流向は判定できません。</p></details>
+<details><summary>他の無遮水区間の必要濃度</summary>
+<label>直接到達 m³/日<input id="otherQ" type="number" min="1" max="100000" value="100"></label><div id="otherAnswer"></div>
+<p>物揚場側などから港へ直接届く場合の仮定。北側の値を流用せず、総移出の1%に必要な濃度を逆算。流量不明のため合算していません。</p></details>
+<details open><summary>原表の検出数と採水日</summary>
+<label>系列<select id="series"><option value="SD">5・6号中継 A/B</option><option value="5TB">5号T/B</option><option value="6TB">6号T/B</option><option value="6RW">6号廃棄物処理建屋</option></select></label>
+<div id="raw56"></div>
+<a href="north56.csv" download>採水日・依頼番号・原表URL付きCSV</a>
+保存分は2022年度〜2026年11月。系列ごとに採水日が異なります。空欄は欠測。6RWは別計画のタンク室調査を含みます。建屋内水は地下水の代用に使いません。</details>
+<details><summary>揚水と水位の読み方</summary>
+<p>5・6号機合計の運転ピット数は2026年3月19日と6月22日が11、9月24日が12。設備は24時間運転。200〜300 m³/日は2019年の復旧見込み。現在の実績日量は未確認。建屋流入約30 m³/日は別の吸い込みとして計上。</p>
+<p>9月24日、5号／6号の順にT.P. mで建屋水位1.316／0.386、タービン建屋床1.264／−0.436、ポンプ設置高3.564／1.864。地盤は11.564。いずれも周囲の地下水頭の観測値ではありません。</p>
+<p>2022年3月28日以降に集めた水は既設浄化設備で処理。未回収水の寄与だけを計算し、処理済み排水を重ねて足していません。</p></details>
+<details><summary>計算式とデータの限界</summary>
+<p>幅250 m、飽和層厚10 m、内陸境界から揚水域まで180 m、そこから海まで160 mの一次元定常ダルシー流。海側水頭は平均海面を基準。Kは透水係数。D＝K×86400×幅×厚さ。海向き流量＝{D×(陸水頭−海水頭)−180×(揚水＋建屋流入)}/340。負なら海側からの流れとし、外向き負荷はゼロ。極端な設定では揚水の継続性を要確認。</p>
+<p>地形は地盤面と相対深度の表示に使用。降雨涵養、潮汐の時間変動、不均質な層、塩分密度、吸着は未解決。色面は旧ピット水を距離の逆二乗で補間した模式面。採水深は不明で、水頭の高さに投影。深度分布は推定しません。</p>
+<p>負荷（億Bq）＝正の海向き流量×港内移行率×濃度（Bq/L）×期間日数÷10万。移行率は開渠や北側の海から港内に到達する割合の仮定。流量と濃度は期間中一定。NDは試算のため代入し、欠測には代入しません。中継水は集水域の混合試料です。</p>
+<p>総移出＝区画別の容積加重放射能量×0.44/日×月日数。港内NDは既存計算と同じ半値。開渠を除く7区画は仕切堤の影響を見る比較用。既知流入、港外濃度や在庫変化を差し引く前の値。全βは港内収支未整備。南側など他の無遮水区間には外挿しません。</p></details>
+<details><summary>一次資料と集計方法</summary>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/information/committee/local_reconciliation/pdf/2019/l190930_03-j.pdf#page=19">2019年｜7ピット・揚水見込み</a>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2026/d261001_33-j.pdf#page=6">2026年10月｜稼働状況・水位（PDF 4、6、29頁）</a>
+<a target="_blank" rel="noopener" href="https://www.pref.fukushima.lg.jp/uploaded/attachment/652874.pdf">福島県｜集水設備の確認</a>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/data/daily_analysis/drainage/index-j.html">東電｜中継タンクの原表一覧</a>
+<p>原表の核種別に数値のある行だけを同じ重みで集計。流量加重ではありません。年度の途中に当たる期間には観測のない日も含みます。保存した北側原表は固定で、港内収支側は再構築時に更新します。</p></details>

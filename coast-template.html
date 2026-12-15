@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>福島第一 ｜ 地下構造と専用港 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#183943;font:14px/1.6 "Yu Gothic UI",Meiryo,sans-serif}button,select,input{font:inherit;cursor:pointer;accent-color:#067367}button,a{color:inherit}button{background:white;border:1px solid #cbdad8;padding:6px 11px;border-radius:6px;font-weight:600}button:hover,button:focus-visible{background:#e0f4ed;color:#054e4e}button[aria-pressed=true]{background:#087267;color:white;border-color:#087267}header,nav,.row,.legend{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header{padding:14px 22px;background:#102f40;color:white;justify-content:space-between}h1{font-size:20px;letter-spacing:.04em;margin:0}header small{color:#8adecf;letter-spacing:.1em}header a{font-size:13px;color:#cff4ed}nav{padding:10px 16px;background:#fff;border-bottom:1px solid #cbdad8}main{display:grid;grid-template-columns:minmax(0,1fr) 304px;min-height:510px;height:calc(100dvh - 141px)}article{min-width:0;display:flex;flex-direction:column}#stage{position:relative;overflow:hidden;flex:1;background:radial-gradient(ellipse at 50% 35%,#214961,#0b2133);isolation:isolate}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#controls,#north,#bar,#legend,#labels{position:absolute;z-index:2}#controls{right:12px;top:14px;display:grid;gap:5px}#controls button{font-size:13px;padding:6px 8px;background:#112e41ed;color:white;border-color:#7697a4}#controls button:hover{background:#167b76}#north{left:18px;top:18px;width:44px;height:44px;display:grid;place-items:center;color:white;background:#0a202f88;border-radius:50%;border:1px solid #9fbdc8}#arrow{color:#95e9df;line-height:1.15;text-align:center;font-weight:bold}#labels{inset:0;pointer-events:none}.pin{position:absolute;pointer-events:auto;white-space:nowrap;line-height:1.3;color:#f5ffff;font-weight:600;font-size:12px;padding:4px 7px;border-radius:4px;background:#0c2739f0;border:1px solid #85adb7;transform:translate(-50%,-100%);box-shadow:0 1px 6px #0814213d}.pin:after{position:absolute;content:"";left:50%;top:100%;width:1px;height:var(--stem);background:#f3fcffb5}.pin[data-s=route]{color:#ffda95;border-color:#eeae57}.pin[aria-pressed=true]{color:#112d3a;background:#fff2bd;border-color:#fff2bd}.pin:hover{color:#0f3448}
+#bar,#legend{bottom:12px;color:white;font-size:12px;background:#0b2336c9;border-radius:5px;padding:5px 9px}#bar{left:14px}#line{height:5px;border:1px solid white;border-top:0}#legend{right:12px}i{display:inline-block;width:12px;height:8px;margin:0 5px 0 2px;border-radius:2px}.row{justify-content:space-between;padding:9px 15px;font-size:12px}aside{overflow:auto;background:#fff;padding:17px 19px;border-left:1px solid #d1dddd}h2,h3,p{margin:0 0 9px}h2{font-size:19px}h3{font-size:14px}#type{font-size:12px;font-weight:bold;color:#007668}#desc{min-height:84px}#qual{background:#edf4f3;font-size:12px;padding:10px;border-left:3px solid #619c97;color:#36565c}hr{border:0;border-bottom:1px solid #dbe6e5;margin:15px 0}aside label{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 0}input[type=range]{width:105px}input[type=checkbox]{width:16px;height:16px}#layers{display:grid;grid-template-columns:1fr 1fr}#layers label{white-space:nowrap}summary{cursor:pointer;color:#00665f;font-weight:bold}details{font-size:13px}details a{display:block;margin:7px 0;color:#046865}#chain{display:flex;flex-wrap:wrap;gap:5px}#chain button{font-size:12px;padding:4px 7px}#note{color:#57727b;font-size:12px}#cut{display:none}
+@media(max-width:830px){header{padding:10px 12px}h1{font-size:17px}nav{flex-wrap:nowrap;overflow:auto;padding:8px}nav button{white-space:nowrap;font-size:13px;padding:6px 9px}main{display:block;height:auto}article{height:62dvh;min-height:410px}aside{border:none;overflow:visible}#legend{font-size:10px;right:5px}#bar{left:5px;font-size:10px}#desc{min-height:0}#controls button{font-size:11px}.pin{font-size:11px}#north{top:11px;left:10px}#controls{top:9px;right:7px}.row{padding:5px 9px}#note{display:none}}
+</style>
+<header><div><small>福島第一原子力発電所　／　広域概念図</small><h1>地下構造と専用港　3D</h1></div><a id="local" href="Fukushima-1F-3D.html">1〜4号機の詳細・観測孔へ ↗</a></header>
+<nav id="tabs" aria-label="表示範囲"></nav>
+<main><article><div id="stage">
+<div id="labels"></div><div id="north"><div id="arrow">▲<br>N</div></div>
+<div id="controls"><button id="plus" aria-label="拡大">＋</button><button id="minus" aria-label="縮小">−</button><button id="topView">平面</button><button id="home">復帰</button></div>
+<div id="bar"><span id="meters"></span><div id="line"></div></div>
+<div id="legend"><i style="background:#ffb34f"></i>希釈後　<i style="background:#41d9f8"></i>取水　<i style="background:#c3a3ff"></i>地下部</div>
+</div><div class="row"><span>ドラッグで回転・右ドラッグで移動・スクロールで拡大</span><span id="note">平面距離は概算　／　寸法・深度は模式化</span></div></article>
+<aside><div id="gPanel" hidden>/*GW_PANEL*/</div><div id="mPanel" hidden>/*MONO_PANEL*/</div><div id="qPanel" hidden>/*QUAY_PANEL*/</div><div id="northPanel" hidden>/*NORTH_UI*/</div><div id="ordinary"><div id="type"></div><h2 id="title"></h2><p id="desc"></p><p id="qual"></p>
+<hr><h3>放水の順序</h3><div id="chain"></div>
+</div><hr><h3>断面とレイヤー</h3>
+<label>鉛直倍率 <input id="vertical" type="range" min="1" max="10" step="1" value="3"><output id="ratio"></output></label>
+<label>地表透過 <input id="fade" type="range" min="0" max="100" value="44"><output id="pct"></output></label>
+<div id="layers"></div>
+<hr><details><summary>出典と再現範囲</summary>
+<p>国土地理院の標準地図・全国最新写真（ズーム16）と標高タイル（DEM10B）を加工。海面をT.P. 0 m、既存のO.P.高さを約1.44 m下げて概略接続。北は平面で左。測量座標や標高の照合には使えません。</p>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/information/committee/examination/pdf/2022/220411_02-j.pdf#page=96">東電｜北防波堤側の取水と仕切堤 ↗</a>
+<a href="https://maps.gsi.go.jp/#16/37.424/141.037/&base=std" target="_blank" rel="noopener">国土地理院｜地理院地図（北が上） ↗</a>
+<a href="https://maps.gsi.go.jp/help/use.html" target="_blank" rel="noopener">地理院タイル一覧・出典 ↗</a>
+<a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2026/d261001_33-j.pdf#page=29" target="_blank" rel="noopener">東電｜地盤高と建屋内実水位 ↗</a>
+<a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2026/d260326_39-j.pdf#page=8" target="_blank" rel="noopener">東電｜5・6号機の現状 p.3、7 ↗</a>
+<a href="https://www.tepco.co.jp/decommission/effort/pdf/2023/ad_20230226.pdf" target="_blank" rel="noopener">東電｜放水設備の縦断・平面概念図 ↗</a>
+<a href="https://www.tepco.co.jp/decommission/information/implementation/pdf/reference.pdf#page=59" target="_blank" rel="noopener">東電｜希釈・放水設備の設計 ↗</a>
+<a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/pdf/2025/d250130_09-j.pdf#page=2" target="_blank" rel="noopener">東電｜専用港・採水位置 ↗</a>
+<p>海底勾配と地層境界は説明用です。設備の太さを拡大し、配置・接続を省略しています。広域図では地下水の経路や放射性物質の拡散を計算していません。水色と橙色は設備の系統を示し、運転状態を示しません。</p></details></aside></main>
+<script>/*THREELIB*/</script>
+<script>
+'use strict';
+const T=THREE, $=id=>document.getElementById(id), stage=$('stage'), scene=new T.Scene(), cam=new T.OrthographicCamera(-1,1,1,-1,.5,9500), world=new T.Group(),rad=Math.PI/180;
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));stage.append(renderer.domElement);
+scene.add(world,new T.HemisphereLight(0xe8f8ff,0x99aabd,1.6));
+const sun=new T.DirectionalLight(0xfff4de,1.75);sun.position.set(-400,900,250);scene.add(sun);
+const layers={},switches={},marks=[],targets=[],surfaces=[];
+for(const [k,label] of Object.entries({above:'地上建屋',below:'地下構造',port:'港・防波堤',route:'放水系統',water:'海面',terrain:'地盤・海底',names:'地名・設備名'})){
+ let g=layers[k]=new T.Group();world.add(g);g.name=label;
+ let l=document.createElement('label'),b=switches[k]=document.createElement('input');b.type='checkbox';b.checked=true;l.append(b,label);$('layers').append(l);b.onchange=()=>{g.visible=b.checked;draw()}
+}
+const pale=0xdbe6e5,sky=0x41d9f8,gold=0xffaf3e,violet=0xb697ed,deep=0x506d83;
+const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,18),mats=new Map();
+function add(group,geom,color,alpha,x,y,z,id,lit=true){
+ let code=[color,alpha,lit,group].join(':'),m=mats.get(code);
+ if(!m){const C=lit?T.MeshLambertMaterial:T.MeshBasicMaterial;m=new C({color,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1,side:T.DoubleSide});mats.set(code,m);if(group==='terrain'||group==='water')surfaces.push([m,alpha,group])}
+ let o=new T.Mesh(geom,m);o.position.set(x,y,z);layers[group].add(o);if(id){o.userData.id=id;targets.push(o)}return o
+}
+function box(g,x,z,w,d,lo,hi,col,id,a=1,rot=0,geom=cube,lit=true){let o=add(g,geom,col,a,x,(lo+hi)/2,z,id,lit);o.scale.set(w,hi-lo,d);o.rotation.y=rot;return o}
+function beam(g,path,w,lo,hi,col,id,a=1){
+ for(let i=1;i<path.length;i++){let [x,z]=path[i-1],[u,v]=path[i];box(g,(x+u)/2,(z+v)/2,Math.hypot(x-u,z-v)+w*.23,w,lo,hi,col,id,a,Math.atan2(z-v,u-x))}
+}
+function pipe(path,w,col,id){
+ for(let i=1;i<path.length;i++){
+ let u=new T.Vector3(...path[i-1]),v=new T.Vector3(...path[i]),mid=u.clone().lerp(v,.5);
+ let o=add('route',cyl,col,1,...mid.toArray(),id,false);o.userData.bore=w;o.scale.set(w,u.distanceTo(v)+.5,w);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.sub(u).normalize())}
+}
+function poly(g,arr,lo,hi,col,a){
+ const s=new T.Shape(arr.map(([x,z])=>new T.Vector2(x,-z)));let shape=new T.ExtrudeGeometry(s,{depth:hi-lo,bevelEnabled:false});shape.rotateX(-Math.PI/2);add(g,shape,col,a,0,lo,0,null)
+}
+function section(arr,x,width,color,alpha){let sh=new T.Shape(arr.map(([z,y])=>new T.Vector2(-z,y)));let geom=new T.ExtrudeGeometry(sh,{depth:width,bevelEnabled:false});geom.rotateY(Math.PI/2);add('terrain',geom,color,alpha,x,0,0,null)}
+/*ARCH*/
+const localParts=/*LOCALPARTS*/;
+for(let [group,parts] of localParts)for(let [x,z,w,d,l,h,r,kind,c,a] of parts){
+ let g=group==='building'||group==='aux'?'above':'below';
+ if(group==='building'&&h<=10)g='below';
+ box(g,x,z,w,d,l-1.44,h-1.44,c,'old',a,r,kind==='round'?cyl:kind==='arch'?archGeometry(d/(2*(h-l)),1):cube)
+}
+
+// Read from GSI std and seamlessphoto, zoom 16. Origin relative to tile 58442/25411.
+// X south, Z west. Preserve the legacy scene axes and approximate datum.
+const northData=/*NORTH_DATA*/;
+const shore=[[-1300,-24],[-1180,6],[-1065,17],[-994,11],[-977,-41],[-848,-44],[-725,-58],[-583,-21],[-331,-21],[-331,-91],[306,-91]];
+poly('terrain',[...shore,[400,-91],[400,500],[-1300,500]],-41,2.5,0x94ac99,.96);
+poly('water',[...shore, [400,-91],[400,-1140],[-1300,-1140]],-.65,0,0x20789d,.67);
+section([[-1140,-12],[-530,-12],[-294,-8],[-48,-6],[-48,-40],[-1140,-40]],-1300,1700,0x457187,.73);
+section([[-1140,-40],[-48,-40],[-48,-48],[-1140,-48]],-1300,1700,0x344f62,.88);
+for(let i=-1200;i<400;i+=100)box('water',i,-620,.5,1040,0,.15,0x74cbda,null,.39);
+for(let z=-1100;z< -90;z+=100)box('water',-450,z,1700,.5,0,.15,0x74cbda,null,.39);
+// DEM sampled on a 25 m grid behind the wharf. Pin surveyed platform grades.
+function grade(x,z,i,j){
+ let value=northData.dem[j][i]??2.5;
+ if(z<=25)return 2.5;
+ if(x>=-975&&x<=-700&&z>=75&&z<=225)return 11.564;
+ if(x>=-275&&x<=275&&z>=75&&z<=200)return 8.56;
+ return Math.max(2.5,value)
+}
+const lands=[],tints=[],tri=[];
+for(let j=0;j<=20;j++)for(let i=0;i<=68;i++){
+ let x=-1300+25*i,z=j*25,y=grade(x,z,i,j),k=j*69+i;lands.push(x,y,z);
+ tints.push(...new T.Color(0xadc1ab).lerp(new T.Color(0x8c7154),Math.min(1,y/38)).toArray());
+ if(i&&j)tri.push(k-70,k-1,k,k-70,k,k-69);
+}
+const relief=new T.BufferGeometry();relief.setAttribute('position',new T.Float32BufferAttribute(lands,3));relief.setAttribute('color',new T.Float32BufferAttribute(tints,3));relief.setIndex(tri);relief.computeVertexNormals();
+// Connect all cut faces to the terrain block.
+for(const [start,step,count] of [[0,69,21],[68,69,21],[1380,1,69]]){
+ const face=[];
+ for(let i=1;i<count;i++){
+ const u=(start+(i-1)*step)*3,v=u+step*3,A=lands.slice(u,u+3),B=lands.slice(v,v+3),C=[A[0],2.5,A[2]],E=[B[0],2.5,B[2]];face.push(...A,...B,...E,...A,...E,...C);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(face,3));g.computeVertexNormals();add('terrain',g,0x819280,.92,0,0,0,null);
+}
+const hill=add('terrain',relief,0xffffff,.98,0,0,0,null);hill.material.vertexColors=true;
+function wall(path,w,id){beam('port',path,w+10,-7,.7,deep,id);beam('port',path,w,.7,4,0x9db4ba,id);beam('port',path,w*.52,4,5.2,pale,id)}
+wall([[-994,-106],[-994,-155],[-718,-155],[-597,-181],[-510,-204],[-247,-530]],12,'north');
+wall([[-218,-700],[-87,-608],[86,-390],[191,-209],[191,-155],[306,-155]],14,'south');
+wall([[-296,-156],[191,-156]],12,'channel');
+wall([[-330,-135],[-141,-135],[-141,-91]],8,'pier');
+wall([[-661,-167],[-656,-47]],7,'partition');
+wall(shore,5,'shore');
+box('port',-222,-113,136,46,-5,2.5,0x93aab0,'pier',.87);
+wall([[-994,11],[-994,-52]],12,'north');
+wall([[-1108,1],[-1108,-31]],7,'northEnd');
+wall([[-1000,15],[-1038,16],[-1050,36]],7,'northEnd');
+box('port',-1010,10,24,28,-1,4,0xa9c9c9,'northEnd');
+for(let [x,z,a,id] of [[-247,-530,.55,'north'],[-218,-700,-.9,'south']]){
+ box('port',x,z,32,26,-6,5,0xb9c9c9,id,1,a);box('port',x,z,8,8,5,15,0xe9eeed,id,1,0,cyl)
+}
+beam('port',[[-247,-530],[-218,-700]],1,.1,.35,0x8bffff,'mouth',.72);
+for(let i=1;i<=3;i++)box('port',-247+i*7.25,-530-i*42.5,5,5,0,2,0xefffff,'mouth',1,0,cyl)
+for(const [x,i] of [[-894,6],[-778,5]]){
+ let id='u'+i;
+ for(let [xx,z,w,d,hi] of [[x,125,114,53,33],[x+9,193,50,52,44],[x-32,193,24,50,25]]){
+ box('above',xx,z,w,d,11.564,hi,0xb1cbd4,id);box('above',xx,z,w+1,d+1,hi,hi+1.4,0xf1f4ea,id);
+ box('above',xx,z,w*.76,d*.46,hi+1.4,hi+3,0xc6d7dc,id);
+ for(let j=-2;j<3;j++)box('above',xx+j*w/6,z-d/2,1,1,11.564,hi,0x7295a1,id);
+ if(z===125||i===6&&w===24)box('below',xx,z,w,d,i===6?-.436:1.264,11.564,violet,'base',.85)
+ }
+ let t=[[x-38,99],[x-38,67],[x-26,45],[x-26,12],[x+20,12],[x+32,33],[x+32,99]];
+ beam('below',t,8,-5,0,violet,'trench');beam('below',[[x-38,66],[x+33,66]],6,-4,0,0xe0c5ff,'trench');
+ for(let [u,v] of [t[1],t[3],t[4],t[5]])box('below',u,v,12,12,-5,3,0xd9bcff,'trench',1,0,cyl)
+ box('above',x,-12,66,20,2.5,10,0xc1d7d8,id);box('above',x,-12,67,21,10,11,pale,id);
+}
+const sx=-794,sz=-31;
+pipe([[-1060,1,-70],[-876,1,-80],[-827,4,-32],[-830,4,14],[-807,4,14]],6,sky,'intake');
+for(let x of [-851,-839,-827])box('route',x,8,9,11,3,10,sky,'pump',1,0,cyl);
+pipe([[-811,13,132],[-811,12,38],[-807,4,14]],4,0xfa84a0,'mix');
+pipe([[-807,4,14],[sx,4,2],[sx,4,-18]],7,gold,'mix');
+box('route',sx,-15,26,20,-6,6,0xe4b863,'shaft',.85);
+box('route',sx,sz,24,15,-17,5,0xf8c77f,'shaft',.58);
+box('route',sx,-22,25,2,-6,4,pale,'shaft');
+const way=[[sx,4,-17],[sx,4,sz],[sx,-16,sz],[sx,-26,-296],[sx,-26,-796],[-811,-14,-1030],[-811,-11,-1030]];
+pipe(way,7,gold,'tube');
+box('route',-811,-1030,28,25,-17,-10,0xffc065,'outlet');
+box('route',-811,-1030,14,14,-10,-8,pale,'outlet',1,0,cyl);
+const halo=add('route',new T.TorusGeometry(18,.45,8,48),gold,1,-811,.3,-1030,'outlet',false);halo.rotation.x=1.571;
+const info={
+ budget:['地下水の収支','港内5排水路と護岸','負荷の仮定'],
+ mono:['物揚場排水路','雨天調査の系統と基底流の試算','模式図'],
+ quay:['物揚場と遮水壁外','直接流入の条件比較','未較正の試算'],
+ northEnd:['専用港北端と北側海岸','北防波堤の付け根から5・6号機放水口付近、その北の海岸まで延長。開渠と北側の海の位置関係を示しています。','北防波堤の透過防止工の一部撤去を模式的な切れ目で示しました。取水の正確な断面や幅は再現していません。'],
+ upland:['陸側の高台','地理院標高タイルを約25 m間隔で読み、背後の高台・斜面を追加。建屋盤は資料の高さに合わせて補正しました。','地形の高さは地下水位ではありません。地図の向きは平面で北が左、海が上です。'],
+ gw:['5・6号機の地下水','過去のピット水質と仮定した水頭で、地下水の方向と負荷を比較します。','表示は感度計算です。現在の漏洩や移動経路は特定できません。'],
+ all:['福島第一の海側全域','1〜4号機の護岸から北側の5・6号機、専用港の港口、沖合の海底放水口までを一望できます。地図上の名称を選ぶと解説が切り替わります。','水色は希釈用海水、橙は希釈後の放水経路。紫は主に5・6号機の地下部です。'],
+ old:['1〜4号機','従来のモデルから建屋、遮水壁、立坑、トレンチと観測孔の形状を読み込みました。濃度の表示と地下水流動の仮説は詳細画面で比較できます。','5・6号機側へ地下水の計算格子や濃度分布を延長していません。'],
+ u5:['5号機','海側からタービン建屋、陸側に原子炉建屋と廃棄物処理建屋を概略配置。希釈用海水を取り込む5・6号機側の開渠に面しています。','建屋盤はT.P.11.564 m、5号機タービン建屋の床は1.264 m。上屋の高さは模式値。'],
+ u6:['6号機','5号機の北側です。タービン建屋と廃棄物処理建屋の地下部を紫で表示しました。','6号機タービン建屋の床はT.P.−0.436 m。地下階の範囲は概略です。'],
+ base:['5・6号機の地下階','両タービン建屋地下と6号機廃棄物処理建屋地下の一部に、低レベル滞留水の記録があります。地上建屋を非表示にすると配置を比較できます。','紫は地下の構造を示す色です。水の量・濃度や漏洩を表しません。'],
+ trench:['5・6号機の屋外トレンチ','海水配管・ケーブルに関係するトレンチ群を、東電の模式図に沿い簡略化しました。','経路・深さ・幅は表示上の仮定です。5号機側には埋立済み区間もあり、全てが開通しているとは限りません。'],
+ north:['北防波堤','5・6号機の沖合から港口へ伸びます。放水トンネルはこの防波堤付近の海底下を通ります。','海面と地盤の透過率を上げると上下関係を確認できます。'],
+ south:['南防波堤','1〜4号機の南から沖合へ回り込み、北防波堤との間に港口を作ります。','防波堤の形状、天端高、基礎は模式化しています。'],
+ mouth:['専用港の港口','両防波堤の先端の間が港内外の海水交換を考える境界です。沖合の放水口とは別の場所です。','水色の短い線は位置の目印です。実測流向・流速は表示していません。'],
+ pier:['新設港湾ヤード','メガフロートの着底と背面埋立で整備。従来の物揚場とは区別します。','幅や構造物の細部は省略しています。'],
+ channel:['1〜4号機取水路','海側遮水壁の前面に位置する細長い水域。沖合の放水トンネルには接続していません。','港内の海水と護岸地下水は区別して扱います。'],
+ shore:['護岸','1〜4号機と北側の5・6号機の間で海岸線が折れ曲がります。','護岸の線全体が海側遮水壁という意味ではありません。'],
+ partition:['仕切堤','希釈用海水を取る5・6号機側の開渠と港内との境界です。','境界線は概略であり、海水の交換率は示していません。'],
+ intake:['希釈用海水の取水','北側の海から5・6号機側の開渠を通って海水移送ポンプへ。水色の線は水の取り入れ方向をたどるための表示です。','開渠内の水色の線は埋設管ではありません。'],
+ pump:['海水移送ポンプ','取り入れた海水を希釈に使うための移送設備です。','位置と形は模式化。稼働中の台数は表示していません。'],
+ mix:['合流・希釈','陸側から移送されるALPS処理水（桃色）と海水（水色）の合流から、放水立坑に至る系統を示します。','処理水の測定・確認用タンクまでの配管は省略しています。'],
+ shaft:['放水立坑','希釈された水は上流水槽から堰を越えて下流水槽へ。下流水槽と海面の水位差によってトンネルを自然流下します。','上・下流水槽の外形と堰の位置は説明用です。'],
+ tube:['海底下の放水トンネル','延長約1 km、内径約2.6 m。東電の縦断概念図を参考に、陸側から深くなり、沖合で放水口まで上がる形を示しています。','図中の海底下約14 mは一部の目安。全線の土被りや勾配は一定ではありません。管径は強調表示。'],
+ outlet:['沖合の海底放水口','沿岸から約1 kmの沖合。東電の概念図では放水口付近の水深は約12 m。橙の輪は放水口の直上を示す目印です。','海底面付近から放水します。輪は海面の設備や拡散範囲を表しません。']
+};
+
+const views={
+ all:['全域',-458,-307,0,25,45,2220,1710,2,'all'],
+ five:['5・6号機',-836,88,0,15,44,558,426,2,'base'],
+ north:['専用港北端',-880,-10,0,4,59,816,560,2,'northEnd'],
+ budget:['排水路・収支',-295,85,4,5,56,1540,920,3,'budget'],
+ mono:['物揚場排水路',-500,143,7,8,60,616,520,3,'mono'],
+ quay:['物揚場・壁外',-130,-12,0,7,52,1240,660,4,'quay'],
+ gw:['地下水・寄与率',-835,122,0,6,55,545,464,4,'gw'],
+ land:['地形・高低差',-425,180,8,180,27,1900,780,6,'upland'],
+ site:['取水・希釈',-833,-15,0,17,40,362,248,2,'mix'],
+ port:['専用港・港口',-369,-297,0,3,63,1540,968,2,'mouth'],
+ section:['放水トンネル縦断',-795,-520,-15,90,0,1190,360,8,'tube'],
+ end:['海底放水口',-807,-966,-12,63,25,305,204,4,'outlet'],
+ old:['1〜4号機',0,25,0,-13,42,690,400,2,'old']
+};
+const cut=new T.Group();world.add(cut);
+function slice(arr,col,a=1){let shape=new T.Shape(arr.map(([z,y])=>new T.Vector2(-z,y)));let o=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:col,opacity:a,transparent:a<1,side:T.DoubleSide}));o.rotation.y=Math.PI/2;o.position.x=-885;o.position.z=224;cut.add(o)}
+slice([[-1330,0],[-232,0],[-232,-6],[-510,-8],[-745,-12],[-1330,-12]],0x217da2);
+slice([[-1330,-12],[-745,-12],[-510,-8],[-232,-6],[-232,3],[-160,3],[-160,-41],[-1330,-41]],0x425e6b);
+slice([[-1330,-33],[-160,-27],[-160,-41],[-1330,-41]],0x334d5b);
+slice([[-393,-7],[-387,4],[-371,4],[-364,-7]],0x8da1ad);
+const dims=new T.Group();world.add(dims);
+for(const [z,y1,y2] of [[-876,0,-12],[-541,-12,-26]]){
+ let pts=[[-745,y1,z],[-745,y2,z]];
+ for(let [y,d] of [[y1,-1],[y2,1]])for(let side of [-1,1])pts.push([-745,y,z],[-745,y+d*.8,z+side*4]);
+ dims.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(pts.map(p=>new T.Vector3(...p))),new T.LineBasicMaterial({color:0xe2faf6})))
+}
+let current,chosen,yaw,el,focus,w,h,span,zoom=1;
+function pin(id,name,x,y,z,show,g){let b=document.createElement('button');b.textContent=name;b.className='pin';b.dataset.s=g;b.onclick=()=>select(id);$('labels').append(b);marks.push({b,id,p:new T.Vector3(x,y,z),show:show.split(' '),g})}
+pin('outlet','海底放水口',-811,-9,-1030,'all end section','route');
+pin('shaft','放水立坑',sx,6,sz,'all site section five','route');
+pin('mouth','港口',-233,0,-615,'all port','port');
+pin('old','1〜4号機',22,32,93,'all port','above');
+pin('base','5・6号機',-886,6,128,'all port','below');
+pin('tube','放水トンネル　約1 km',sx,-26,-528,'all section','route');
+pin('north','北防波堤',-373,5,-380,'all port','port');
+pin('south','南防波堤',85,5,-393,'all port','port');
+pin('northEnd','北端・放水口付近',-1010,4,10,'all port north','port');
+pin('north','北防波堤の付け根',-994,4,-155,'north','port');
+pin('northEnd','北側海岸',-1185,3,6,'north','port');
+pin('trench','屋外トレンチ',-911,2,44,'five','below');
+pin('u6','6号機',-894,32,125,'five north','above');pin('u5','5号機',-778,32,125,'five north','above');
+pin('base','建屋地下',-873,3,192,'five','below');
+pin('partition','仕切堤',-659,6,-112,'five site port north','port');
+pin('intake','希釈用海水',-937,2,-75,'five site north','route');
+pin('mix','処理水の合流',-810,7,36,'site','route');
+pin('pump','海水移送ポンプ',-841,10,7,'site','route');
+pin('channel','1〜4号機取水路',8,0,-120,'port old','port');
+pin('pier','新設港湾ヤード',-221,5,-134,'port','port');
+pin('tube','海底下のトンネル',-800,-23,-876,'end','route');
+pin('north','北防波堤',-794,4,-155,'section','port');
+pin('outlet','水深 約12 m',-794,0,-876,'section','water');
+pin('tube','海底下 約14 m',-794,-9,-541,'section','terrain');
+pin('upland','背後の高台　約30〜35 m',-380,32,396,'land','terrain');
+pin('upland','5・6号機盤　11.564 m',-845,11.56,136,'land','terrain');
+pin('upland','1〜4号機盤　約8.6 m',38,8.56,120,'land','terrain');
+pin('upland','護岸　約2.5 m',-536,2.5,-8,'land','terrain');
+for(let [i,x] of [-181,-68,60,189].entries())pin('old',(i+1)+'号機',x,30,94,'old','above');
+for(let [i,k] of ['intake','pump','mix','shaft','tube','outlet'].entries()){
+ let b=document.createElement('button');b.textContent=(i+1)+' '+['取水','移送','希釈','立坑','トンネル','放水口'][i];b.dataset.id=k;b.onclick=()=>{go(i<4?'site':i===4?'section':'end');select(k)};$('chain').append(b)
+}
+for(let k in views){let b=document.createElement('button');b.textContent=views[k][0];b.dataset.key=k;b.onclick=()=>go(k);$('tabs').append(b)}
+function select(id){
+ chosen=id;let [name,desc,q]=info[id];$('title').textContent=name;$('desc').textContent=desc;$('qual').textContent=q;
+ $('type').textContent=current==='section'?'模式縦断　／　鉛直強調':'広域 3D　／　'+views[current][0];
+ for(let b of $('chain').children)b.setAttribute('aria-pressed',b.dataset.id===id);
+ for(let m of marks)m.b.setAttribute('aria-pressed',m.id===id&&id!=='gw');
+ document.querySelector('aside').scrollTop=0;draw()
+}
+function go(key){
+ current=key;if(key==='budget'&&window.paintStudy)window.resetStudyFocus?.();let [name,x,z,y,a,b,W,H,v,id]=views[key];focus=new T.Vector3(x,y,z);yaw=a*rad;el=b*rad;zoom=1;
+ $('vertical').value=v;$('fade').value=key==='section'?0:key==='land'?7:key==='budget'?82:key==='mono'?49:key==='quay'?72:key==='gw'?91:key==='five'||key==='end'?79:key==='all'?66:47;
+ for(let [g,s] of Object.entries(switches)){
+ s.checked=!((key==='five'||key==='land')&&g==='above'||key==='land'&&['route','below'].includes(g)||key==='quay'&&['above','route'].includes(g)||key==='budget'&&['route','below'].includes(g)||key==='mono'&&['above','route','below'].includes(g)||key==='gw'&&['above','below','route'].includes(g)||key==='section'&&['above','below'].includes(g));s.disabled=key==='section'&&['above','below'].includes(g);
+ }
+ $('fade').disabled=key==='section';$('topView').disabled=key==='section';$('north').hidden=key==='section';$('north').style.display=key==='section'?'none':'grid';
+ for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.key===key);
+ document.querySelector('.row span').textContent=key==='section'?'陸側 → 沖合　｜　ドラッグで移動・スクロールで拡大':'ドラッグで回転・右ドラッグで移動・スクロールで拡大';
+ $('gPanel').hidden=key!=='budget';$('mPanel').hidden=key!=='mono';$('northPanel').hidden=key!=='gw';$('qPanel').hidden=key!=='quay';$('ordinary').hidden=$('legend').hidden=['gw','quay','mono','budget'].includes(key);select(id);if(key==='budget')window.gwRefresh();if(key==='mono')mUpdate();if(key==='quay')qUpdate()
+}
+function draw(){
+ if(!w||!h||!current)return;
+ budgetGroup.visible=current==='budget';budgetCaption.hidden=!budgetGroup.visible;
+ mGroup.visible=current==='mono';$('mCap').hidden=!mGroup.visible;
+ qGroup.visible=current==='quay';qCaption.hidden=!qGroup.visible;
+ gwGroup.visible=current==='gw';gwKey.hidden=!gwGroup.visible;
+ let v=+$('vertical').value,f=+$('fade').value/100,isCut=current==='section';
+ $('ratio').textContent=v+'倍';$('pct').textContent=isCut?'固定':$('fade').value+'%';
+ world.scale.y=v;
+ for(let [k,g] of Object.entries(layers))g.visible=switches[k].checked&&(!isCut||k==='route');
+ for(let o of layers.route.children){
+ const {id,bore}=o.userData;
+ o.visible=!isCut||(!['pump','intake','mix'].includes(id)&&o!==halo);
+ if(bore)o.scale.x=o.scale.z=id==='tube'?(isCut||current==='end'?2.6:bore):bore;
+}
+dims.visible=isCut&&switches.names.checked&&switches.terrain.checked&&switches.route.checked&&switches.water.checked;cut.visible=isCut;cut.children.forEach((o,i)=>o.visible=switches[i===0?'water':i===3?'port':'terrain'].checked);
+ for(let [m,a,g] of surfaces)m.opacity=a*(1-f);
+ let aspect=w/h;span=Math.max(views[current][6],views[current][7]*aspect)/zoom;
+ if(current==='all'&&w<600&&zoom===1&&el<1.5)span=Math.max(2210,1580*aspect);
+ Object.assign(cam,{left:-span/2,right:span/2,top:span/2/aspect,bottom:-span/2/aspect});
+ const root=focus.clone();root.y*=v;
+ cam.position.set(Math.sin(yaw)*Math.cos(el),Math.sin(el),Math.cos(yaw)*Math.cos(el)).multiplyScalar(4200).add(root);
+ cam.lookAt(root);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ renderer.render(scene,cam);
+ $('arrow').style.transform='rotate('+(-90-Math.atan2(Math.sin(el)*Math.sin(yaw),Math.cos(yaw))/rad)+'deg)';
+ let step=[1,2,5,10,20,50,100,200,500,1000,2000].filter(t=>t*w/span<=Math.min(112,w*.2)).pop()||1;
+ $('line').style.width=step*w/span+'px';$('meters').textContent='約 '+step+' m';
+ let used=[[w-62,0,w,164],[0,0,68,70]];
+ for(let m of marks){
+ let b=m.b;b.hidden=true;if(!switches.names.checked||!m.show.includes(current)||(!isCut&&!(layers[m.g].visible||(['u5','u6'].includes(m.id)&&layers.below.visible)))||(isCut&&!switches[m.g].checked))continue;
+ let t=m.p.clone();if(!layers.above.visible&&['u5','u6'].includes(m.id))t.y=10;t.y*=v;t.project(cam);let x=(1+t.x)*w/2,y=(1-t.y)*h/2;if(x<0||x>w||y<0||y>h)continue;
+ b.hidden=false;let width=b.offsetWidth,height=b.offsetHeight,ok=false;
+ x=Math.min(w-width/2-4,Math.max(width/2+4,x));
+ for(let s of (current==='budget'?[10,40,70,100,130,160,190]:[10,37,64,91])){
+ if(w<600&&m.id==='outlet'&&current==='all'){x=Math.min(w-70-width/2,x)}
+ let l=x-width/2,r=x+width/2,bot=y-s,top=bot-height;
+ if(top<4||bot>h-42||used.some(([a,b,c,d])=>l<c+3&&r>a-3&&top<d+3&&bot>b-3))continue;
+ used.push([l,top,r,bot]);b.style.left=x+'px';b.style.top=bot+'px';b.style.setProperty('--stem',s+'px');ok=true;break}
+ b.hidden=!ok;
+ }
+}
+function grow(a){zoom=Math.max(.52,Math.min(12,zoom*a));draw()}
+$('plus').onclick=()=>grow(1.32);$('minus').onclick=()=>grow(1/1.32);$('home').onclick=()=>go(current);
+$('topView').onclick=()=>{if(current!=='section'){yaw=0;el=89.99*rad;zoom=current==='all'?Math.min(1,Math.max(2220,1710*w/h)/(1770*w/h)):1;draw()}};
+$('vertical').oninput=$('fade').oninput=draw;
+const can=renderer.domElement,ray=new T.Raycaster(),pointers=new Map();let start,drag=false;
+can.oncontextmenu=e=>e.preventDefault();can.onwheel=e=>{e.preventDefault();grow(Math.exp(-e.deltaY*.0013))};
+can.onpointerdown=e=>{can.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);start=[e.clientX,e.clientY];drag=pointers.size>1};
+function pan(dx,dy){
+ let r=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0).multiplyScalar(-dx*span/w);
+ r.addScaledVector(new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1),dy*span/w);r.y/=world.scale.y;focus.add(r)
+}
+can.onpointermove=e=>{
+ let p=pointers.get(e.pointerId);if(!p)return;let dx=e.clientX-p[0],dy=e.clientY-p[1];if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>3)drag=true;
+ pointers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pointers.size===2){let [u,v]=[...pointers].find(([k])=>k!==e.pointerId)[1];pan(dx/2,dy/2);grow(Math.hypot(u-e.clientX,v-e.clientY)/Math.max(1,Math.hypot(u-p[0],v-p[1])));return}
+ if(current==='section'||e.buttons===2||e.shiftKey)pan(dx,dy);
+ else{yaw-=dx*.007;el=Math.min(89.99*rad,Math.max(-.48,el+dy*.006))}
+ draw()
+};
+can.onpointercancel=e=>pointers.delete(e.pointerId);
+can.onpointerup=e=>{
+ pointers.delete(e.pointerId);if(drag)return;let b=can.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)*2/w-1,y:1-(e.clientY-b.top)*2/h},cam);
+ let hit=ray.intersectObjects(targets,false).find(i=>i.object.visible&&i.object.parent.visible);if(hit&&hit.object.userData.routeKey){window.gwPick(hit.object.userData.routeKey)}else if(hit&&hit.object.userData.mono!=null){mPick(hit.object.userData.mono)}else if(hit&&hit.object.userData.quay!=null){qActive=hit.object.userData.quay;qUpdate()}else if(hit&&hit.object.userData.pit!=null){pitIndex=hit.object.userData.pit;recalc()}else if(hit)select(hit.object.userData.id)
+};
+/*NORTH_MODEL*/
+/*QUAY_JS*/
+/*MONO_JS*/
+/*GW_SCRIPT*/
+function resize(){w=stage.clientWidth;h=stage.clientHeight;renderer.setSize(w,h);draw()}
+new ResizeObserver(resize).observe(stage);resize();const budgetDeepLink=location.hash.slice(1);go(['sea','branch'].includes(budgetDeepLink)?'budget':Object.hasOwn(views,budgetDeepLink)?budgetDeepLink:'all');if(['sea','branch'].includes(budgetDeepLink))window.gwStudy(budgetDeepLink);
+</script></html>

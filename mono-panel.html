@@ -1,0 +1,19 @@
+<style>
+#mPanel{font-size:12px;line-height:1.55;color:#254759}#mPanel label{justify-content:space-between;gap:4px;font-size:12px}#mPanel select{color:#113d4c;background:white;border:1px solid #bfd2d4;border-radius:5px;padding:4px;font-size:12px}#mPanel button{padding:4px 7px;font-size:12px}#mPanel small{font-size:11px;color:#486571}#mPanel h2{margin:3px 0 9px}#mPanel details{border-top:1px solid #cddfdf;padding:7px 0}#mPanel summary{font-weight:bold;cursor:pointer}#mPanel a{color:#026769}#mStats{padding:9px;margin:7px 0;background:#e4f4f1;border-radius:6px}#mStats strong{display:block;font-size:21px;color:#00655c}#mPlot{height:88px;display:flex;gap:3px;margin:5px 0}#mPanel #mPlot button{flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;padding:0;border:none;min-width:0;font-size:10px;background:#f0f5f5;color:#173d49}#mPlot button[aria-pressed=true]{outline:2px solid #00867e}#mPlot i{width:75%;background:#acbfca}#mPlot i+i{background:#00867e}#mNote{border-left:3px solid #088378;padding:6px 9px;background:#eff5f6;margin:8px 0}#mCap{position:absolute;bottom:12px;right:8px;color:#fff;background:#0f293bef;padding:6px 9px;border-radius:6px;font-size:11px;max-width:70%;pointer-events:none}#mPanel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}#mPanel td,#mPanel th{text-align:right;padding:3px 1px;border-bottom:1px solid #d9e5e5}
+</style>
+<small>物揚場排水路　／　流入経路の仮説</small>
+<h2>雨がなくても流れる水</h2>
+<label>年度<select id="mYear"></select><select aria-label="月" id="mMonth"></select><select aria-label="核種" id="mNu"><option>Cs-137</option><option>H-3</option></select></label>
+<div id="mStats"></div>
+<small>月別（億Bq） <span style="color:#00867e">■ 地下水と仮定</span>　<span style="color:#647e92">■ 残り</span></small>
+<div id="mPlot"></div>
+<div id="mNote"></div>
+<div id="mObs"></div><div id="mBound" style="background:#fff4de;color:#674515;padding:6px;margin-top:6px"></div>
+<label>基底成分のうち地下水と仮定<input type="range" min="0" max="100" value="100" step="5" id="mFrac"><output id="mPct"></output></label>
+<label>流れの持続<select id="mPersist"><option value="6">雨の日にも残る</option><option value="7">無雨日のみ計上</option></select></label>
+<label>無雨の判定<select id="mRain"><option value="0">東電の当日と前2日</option><option value="1">東電の当日と前4日</option><option value="2">浪江の当日と前2日</option></select></label>
+<label>検出限界未満<select id="mND"><option value="0.5">限界値の50%</option><option value="0.1">限界値の10%</option><option value="1">限界値の100%</option></select></label>
+<details open><summary>年度比較（億Bq）</summary><div id="mTrend"></div></details>
+<details><summary>2021年3月21日の調査と追跡結果</summary>⑫のCs-137は68、65、65 Bq/L。⑪・⑬〜⑮は水なし。④の全βは1,600、1,700 Bq/L。⑩のCs-137は7.3、6.5、&lt;5.7 Bq/L。時刻が異なり、混合比は決まりません。3月29日の④と4月14日の⑯は⑫の再測定ではありません。<br><a href="https://www.tepco.co.jp/press/release/2022/pdf1/220318j0401.pdf#page=64" target="_blank" rel="noopener">東電報告 64・65・70頁</a></details>
+<details><summary>計算と限界</summary>流量の上限を年度の無雨日中央値、濃度を無雨日の実測中央値と置き、日ごとに合流後の総負荷までを基底成分とします。既知流入は港内排水路計にH-3のみサブドレン等を加えた値。港の全流入は不明です。週報の補完データは2026年11月26日まで。新しい雨量がない期間は浪江の判定も参照してください。補った流量を含み、既存収支へ再加算しません。H-3は同月内の最近接採水値を使用。欠測日は月の日数に比例して補正。地図は接続関係の模式図で、支流別の負荷・管の深さは未確定です。</details>
+<button onclick="go('quay')">護岸からの直接流入と比較 →</button>

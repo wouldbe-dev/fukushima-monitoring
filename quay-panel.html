@@ -1,0 +1,43 @@
+<style>
+#qPanel{font-size:12px;line-height:1.65}#qPanel label{justify-content:space-between;font-size:12px}#qPanel select{max-width:67%;border:1px solid #c5d9d6;border-radius:4px;padding:4px;color:#153849;background:white}#qPanel small{font-size:11px;color:#416370}#qPanel details{border-top:1px solid #ccdcda;margin-top:10px;padding-top:9px;font-size:12px}#qPanel button{font-size:12px;padding:5px;margin:2px 0}#qPanel table{border-collapse:collapse;width:100%;font-size:11px;font-variant-numeric:tabular-nums}#qPanel td,#qPanel th{text-align:right;border-bottom:1px solid #d1e1df;padding:3px 1px}#qPanel td:first-child,#qPanel th:first-child{text-align:left}#qPanel a{color:#03665d}#qResult{background:#e8f5f0;padding:9px;margin:7px 0;border-radius:6px}#qResult strong{font-size:20px;color:#006456}#qDetail{border-left:3px solid #218c81;padding:5px 8px;background:#f1f6f5;margin:6px 0}#qPanel output{min-width:30px;text-align:right;font-weight:bold}#qCaption{position:absolute;bottom:10px;right:6px;color:white;background:#0f293be8;padding:6px 9px;border-radius:4px;font-size:11px;max-width:69%;pointer-events:none}#qPanel .selected{font-weight:bold;color:#096a62;background:#e0eeec}
+</style>
+<small>物揚場・遮水壁外　／　条件付き試算</small>
+<h2>港へ直接届く地下水</h2><button onclick="go('mono')">物揚場排水路の経由分を見る →</button><br><small>排水路は週報補完後の値。5系統の収支は「排水路・収支」で確認できます。</small>
+<label>比較期間<select id="qYear"></select></label>
+<label>月<select id="qMonth"></select></label>
+<label>港内総移出<select id="qArea"><option value="0">開渠を除く7区画</option><option value="1">既存の8区画</option></select></label>
+<div id="qResult"></div>
+<small>壁外の局所水頭と流出水質は未確認。表示値は観測に基づく確定量ではありません。</small>
+<label>地図の表示<select id="qField"><option>流量 m³/日</option><option>Cs-137 億Bq</option><option>H-3 億Bq</option></select></label>
+<div id="qRows"></div><div id="qDetail"></div>
+<div id="qOptions"></div>
+<details open><summary>地層・地盤と水頭の仮定</summary>
+<label>水頭差<select id="qHead"><option value="fixed">手動・平均潮位との差</option><option value="SD">海側SD平均で代用</option><option value="GD">地下水ドレンで代用</option></select></label>
+<div id="qSliders"></div>
+<label>護岸抵抗<select id="qBarrier"><option value="open">追加抵抗なし</option><option value="sheet">既設矢板相当 0.8 m</option><option value="tight">低透水壁相当 0.8 m</option></select></label>
+<label>海側30 m<select id="qFill"><option value="28">盛土</option><option value="1000">砕石</option><option value="10">沖積層</option></select></label>
+<label>物揚場 Cs-137<select id="qCs"><option value="historical">2012年 14 Bq/L</option><option value="A">観測井Aで代用</option><option value="none">未確認のまま</option></select></label>
+<label>物揚場 H-3<select id="qH"><option value="annual">5・6号中継水 年度平均</option><option value="north">5・6号中継水 月平均</option><option value="A">観測井Aで代用</option><option value="none">未確認のまま</option></select></label>
+<label>地下水ND<select id="qND"><option value=".5">限界の50%</option><option value=".1">限界の10%</option><option value="1">限界の100%</option></select></label>
+<button id="qReset">初期条件に戻す</button> <button id="qDownload">月別試算CSV</button>
+<p id="qReference"></p>
+</details>
+<details open><summary>条件を変えた場合</summary><div id="qCompare"></div><div id="qThreshold"></div><small>一度に指定の条件だけを変更。統計的な信頼区間ではありません。</small></details>
+<details open><summary>物揚場排水路と海水の実測比較</summary><div id="qSea"></div>
+<p>物揚場前と港湾口の日平均を同日比較。NDは0〜検出限界の幅で扱い、区間が重なる日は不明。浪江の当日と前2日の合計で分類。無降雨でも排水路の基底流、潮汐、再懸濁は残ります。</p>
+<a href="quay-sea.csv" download>同日比較CSV</a><a href="quay-reference.csv" download>水位と比較井のCSV・出典</a></details>
+<details><summary>計算式・適用範囲</summary>
+<p>定常一次元ダルシー流。Q＝86400 × 幅 × 飽和厚 × 水頭差 ÷ Σ（区間長 / 透水係数）。単位はm、秒。陸側120 mは中粒砂岩、南だけ南側砂岩を仮置き。海側30 mと任意の護岸抵抗を直列にする。負のQは陸向き。流出負荷＝正のQ×港内到達率×濃度×実日数÷10万（億Bq）。比較井は月平均。中継水は選択年度の全測定行平均を各月固定で使う場合と月別を分離。2025年度はH-3が44件すべてND、2026年2月は採水なし。欠測はゼロ補完しません。</p>
+<p>区間幅200・60・80 m、飽和厚・流路長・移行率は感度計算の設定値。南外側は港外へ出る可能性があり初期の港内到達率を0%とした。北側の5・6号開渠と海側遮水壁本体、排水路、処理排水は別勘定。直接経路のみを仮定し、独立性未確認のため既存の既知流入には加算しません。</p>
+<p>分母は容積加重した港内在庫×交換率0.44/日×月日数。港内NDは既存計算の半値を維持。戻り・在庫変化・沈降を未補正。表示は供給規模の比較であり、起源別の濃度割合ではありません。</p></details>
+<details><summary>地質・埋立履歴と水質の根拠</summary>
+<p>旧物揚場の造成時期・層厚・現地透水試験は未確認。2018年11月〜2020年8月にメガフロートの着底等を施工。その後、背面埋立・盛土。2022年6月に新設ヤードの利用を確認。既設護岸と海側遮水壁の間の埋立とも区別しました。</p>
+<a target="_blank" rel="noopener" href="https://www.pref.fukushima.lg.jp/uploaded/attachment/521010.pdf">福島県｜メガフロートと新設ヤード</a>
+<a target="_blank" rel="noopener" href="https://www.pref.fukushima.lg.jp/uploaded/attachment/691342.pdf">福島県｜海側遮水壁の対象区間</a>
+<a target="_blank" rel="noopener" href="https://www.pref.fukushima.lg.jp/uploaded/attachment/77812.pdf#page=31">敷地の地質と解析透水係数（cm/s→m/s）</a>
+<p>盛土2.8×10⁻⁵、中粒砂岩3×10⁻⁵、南側砂岩1×10⁻⁶、砕石10⁻³、沖積層10⁻⁵、矢板相当10⁻⁶／10⁻⁸ m/s。既往の広域モデルを参照し、局地の地層分布は仮定。</p>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/nu/fukushima-np/roadmap/images/d151126_04-j.pdf#page=12">物揚場西側サブドレン｜2012年1月18日</a>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/information/committee/watermanagement/pdf/2021/c210625_07-j.pdf#page=71">2021年降雨調査｜排水路へ入る地下水</a>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/data/daily_analysis/csv/2025/2025-6014547-002-01.csv">キャスク保管建屋内滞留水 2025年11月12日 9.79 Bq/L</a>
+<a target="_blank" rel="noopener" href="https://www.tepco.co.jp/decommission/data/daily_analysis/csv/2025/2025-6014547-002-02.csv">同 2026年2月9日 11.93 Bq/L</a>
+<p>上記2件は建屋内のCs-137。地下水の濃度として使用しません。比較井A・Eは遮水壁内側。中継水は5・6号機の混合試料で、物揚場の採水値ではありません。</p></details>

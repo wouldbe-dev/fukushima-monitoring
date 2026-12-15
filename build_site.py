@@ -29,7 +29,19 @@ def verify(dest):
         text=(dest/(name+'.html')).read_text(encoding='utf8')
         assert text.count('id="commonUI"')==1 and 'noindex, nofollow' in text[:1800],name
         assert 'file:///' not in text and 'C:\\Users' not in text,name
-    print('Verified',len(table),'monthly balances and 5 screens')
+    wide=(dest/'Fukushima-Coast-3D.html').read_text(encoding='utf8')
+    assert all(token in wide for token in ('id="gBranchDate"', 'id="gReturned"', 'window.gwStudy', 'noindex, nofollow'))
+    assert 'file:///' not in wide and 'C:\\Users' not in wide
+    for filename in ('gw-346','gw-reentry','gw-reentry-check','H3-known-check'):
+        with (dest/(filename+'.csv')).open(encoding='utf-8-sig',newline='') as f:
+            header,*records=csv.reader(f)
+        assert records and all(len(r)==len(header) for r in records),filename
+        if filename=='gw-reentry':
+            assert any(r[11] for r in records)
+            for r in records:
+                if r[11]:
+                    assert abs(float(r[10])-float(r[9])-float(r[11]))<1e-7
+    print('Verified coastal view, tracer tables and',len(table),'monthly balances')
 def main(dest):
     dest.mkdir(parents=True,exist_ok=True)
     (ROOT/'cache').mkdir(exist_ok=True)

@@ -20,7 +20,7 @@
   - 上限（ND=検出限界値）および下限（ND=0）× 外洋交換率 0.44/日 × 月実日数
 
 経路別逆算（排水路＋サブドレン vs その他経路）:
-  - 港湾内流入排水路（町田Table 2の付替日に準拠: 物揚場・BC・C[2014/6〜]・K[2015/4〜]・A[2018/3〜]）
+  - 港湾内流入排水路（町田Table 2の付替日に準拠: 物揚場・BC・C[2014/6〜]・K[2015/4〜]・A[2018/3〜]・D[2022/8/30〜]）
   - 確定流量（m³/秒）× 濃度（Bq/L）× 86,400 × 1,000 で日次算出→月次集計
   - サブドレン等浄化水（H-3、港湾内排水）を加算し、専用港漏洩量推計との差を「その他経路」として逆算
 
@@ -79,7 +79,7 @@ DRAIN_PORT_IN_START = {
     "C排水路":      "2014-06-14",
     "K排水路":      "2015-04-17",
     "A排水路":      "2018-03-26",
-    "D排水路":      None,  # 港湾外
+    "D排水路":      "2022-08-30",  # 東電 d221124_06-j p71、福島県 628784 p33
     "5・6号機排水路": None,  # 港湾外
 }
 DRAIN_SID_MAP = {
@@ -133,7 +133,21 @@ def r3(x: float | None) -> float | None:
     return round(x, 3)
 
 
-def compute_all() -> dict:
+def supplement(records):
+    """Weekly reports supplement absent dates only. Never replace refreshed data."""
+    out = []
+    extra = json.loads((TOOL_DIR / 'mono-extra.json').read_bytes())
+    extra['D排水路'] = json.loads((TOOL_DIR / 'd-extra.json').read_bytes())
+    for name, samples in extra.items():
+        dest = records.setdefault(name, {})
+        for date, flow in samples.items():
+            if date not in dest:
+                dest[date] = [flow, None, None, None, None]
+                out.append((name, date, flow))
+    return out
+
+
+def compute_all(*, flow_override=None) -> dict:
     seaside = load_json_first(CACHE_DIR / "parsed_seaside.json", DATA_DIR / "parsed_seaside.json")
     drain_flow = load_json_first(CACHE_DIR / "parsed_drain_flow.json", DATA_DIR / "parsed_drain_flow.json") or {}
     acc = load_json_first(DATA_DIR / "accident_base.json", CACHE_DIR / "accident_base.json") or {}
@@ -181,7 +195,9 @@ def compute_all() -> dict:
     # ------------------------------------------------------------------
     # 2) 排水路 日次流量 × 濃度 → 月次放出量（億Bq/月）
     # ------------------------------------------------------------------
-    flow_recs = drain_flow.get("records", {})
+    flow_recs = drain_flow.get("records", {}) if flow_override is None else flow_override
+    if flow_override is None:
+        supplement(flow_recs)
     # 排水路ごとの日次濃度マップを parsed_seaside.json + parsed_drain_flow.json から統合
     # drain_conc[ch][date_iso][nuc] = (is_det, val)
     drain_conc = defaultdict(lambda: defaultdict(dict))
@@ -224,11 +240,14 @@ def compute_all() -> dict:
     for ch, ym_map in flow_by_ch_ym.items():
         pin_start = DRAIN_PORT_IN_START.get(ch)
         for ym, day_flows in ym_map.items():
-            if len(day_flows) < 7:
+            # The first D month covers only 30-31 August, not 31 days.
+            startup = ch == 'D排水路' and ym == '2022-08'
+            required = 2 if startup else 7
+            if len(day_flows) < required:
                 # 月の確定流量日数が7日未満（公表待ちの最新月など）は不完全月として除外
                 continue
             y, m = map(int, ym.split("-"))
-            ndays = calendar.monthrange(y, m)[1]
+            ndays = 2 if startup else calendar.monthrange(y, m)[1]
             day_flows.sort()
 
             # 港湾内流入判定（月途中で付替がある場合は日別に判定）
@@ -295,7 +314,7 @@ def compute_all() -> dict:
                             sum_out_max += r_max
                             sum_out_min += r_min
                         cnt_days += 1
-                    if cnt_days >= 7:
+                    if cnt_days >= required:
                         scale = ndays / cnt_days
                         dm = drain_monthly[ym][nuc]
                         in_mx, in_mn = sum_in_max * scale, sum_in_min * scale

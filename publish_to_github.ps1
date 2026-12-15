@@ -190,6 +190,8 @@ public static extern uint SetThreadExecutionState(uint flags);
     # --- 6/7 クラウド用ベースライン (data/) ＆ 統合HTML生成 ---
     Write-Log "=== 6/7 クラウド用ベースライン (data/) ＆ 統合HTML生成 ==="
     if (-not $Offline) {
+        $rc = Invoke-Logged $py @("fetch_tracer.py")
+        if ($rc -ne 0) { $warnings += "tracer samples (exit=$rc)"; Write-Log "[WARN] retained previous K and harbour sample plans" }
         $rc = Invoke-Logged $py @("export_water_baseline.py")
         if ($rc -ne 0) { $warnings += "water baseline (exit=$rc)"; Write-Log "[WARN] previous water tables retained for failed sources" }
     }

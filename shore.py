@@ -59,6 +59,8 @@ def build(water):
         html=html.replace('/*EXCHANGE.'+suffix+'*/',(ROOT/('exchange.'+suffix)).read_text(encoding='utf-8-sig'))
         html=html.replace('/*MULTI.'+suffix+'*/',(ROOT/('multi.'+suffix)).read_text(encoding='utf-8-sig'))
     from theme import themed
+    from gw_budget import inject
+    html=inject(html,water.parent,data,data['ex'])
     html=themed(html,'shore')
     dest=water.with_name('shore.html')
     tmp=dest.with_suffix('.tmp')
@@ -72,6 +74,7 @@ def install(html,water,three):
     blob=base64.b64encode(raw.encode()).decode()
     button='<button type="button" style="background:#126565;color:white;padding:7px;border-radius:6px;cursor:pointer" onclick="showShore()">港湾収支・海底被覆</button>'
     button+='<button type="button" style="background:#15537a;color:white;padding:7px;border-radius:6px;cursor:pointer" onclick="showShore(true)">広域3D・海水交換</button>'
+    button+='<button type="button" style="background:#08786b;color:white;padding:7px;border-radius:6px" onclick="showShore(false,true)">地下水の寄与</button>'
     extra=''
     if three:
         marker='<button id="bwOpen"'
@@ -83,10 +86,10 @@ def install(html,water,three):
     if marker not in html:raise ValueError('missing shore anchor')
     ui=button+'''<dialog id="shoreDialog" style="width:96vw;height:94vh;max-width:1450px;background:#102330;padding:5px;border:1px solid #567;color:white"><button style="float:right;background:#225368;color:white;padding:6px" onclick="document.getElementById('shoreDialog').close()">閉じる ×</button><iframe title="地下水と港湾収支" id="shoreFrame" style="width:100%;height:calc(100% - 36px);border:none"></iframe></dialog>
 <script>
-function showShore(wide=false){
+function showShore(wide=false,audit=false){
  const d=document.getElementById('shoreDialog'),f=document.getElementById('shoreFrame');
  if(d.parentNode!==document.body)document.body.append(d);d.showModal();
- const sync=()=>{if(window.shoreMonth)f.contentWindow.goMonth?.(window.shoreMonth());f.contentWindow.openWide?.(wide)};
+ const sync=()=>{if(window.shoreMonth)f.contentWindow.goMonth?.(window.shoreMonth());f.contentWindow.openWide?.(wide);if(audit){const a=f.contentDocument.getElementById('gwDetails');a.open=true;a.scrollIntoView()}};
  if(!f.srcdoc){f.onload=sync; f.srcdoc=new TextDecoder().decode(Uint8Array.from(atob('''+repr(blob)+'''),c=>c.charCodeAt(0)))}else sync()
 }
 window.addEventListener('load',()=>{'''+extra+'''});
@@ -98,5 +101,12 @@ def patch_dashboard(folder):
     dest=folder/'Integrated-dashboard.html'
     if dest.exists():
         html=install(dest.read_text(encoding='utf8'),folder/'water.html',False)
+        # Update the embedded original dashboard as well as its common panel.
+        token='"port_leakage":'
+        if token in html:
+            start=html.index(token)+len(token)
+            _,end=json.JSONDecoder().raw_decode(html,start)
+            from source_split import read
+            html=html[:start]+json.dumps(read('parsed_port_leakage.json'),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+html[end:]
         tmp=dest.with_suffix('.tmp')
         tmp.write_text(html,encoding='utf8');tmp.replace(dest)

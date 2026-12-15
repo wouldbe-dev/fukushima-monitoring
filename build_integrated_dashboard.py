@@ -814,7 +814,7 @@ tr.trb-selected td { background: #eff6ff !important; }
         <div>
           <h3 id="leakDrainTblTitle" style="margin:0 0 8px;font-size:0.86rem;color:#0f172a">排水路チャンネル別内訳</h3>
           <div class="tbl-wrap"><table id="leakDrainChTable"></table></div>
-          <p class="note-line" style="margin-top:6px">※ 港湾内流入（K・A・物揚場・C/BC）のみが専用港収支の対象。D・5/6号機排水路および地下水バイパスは港湾外へ直接放出。</p>
+          <p class="note-line" style="margin-top:6px">※ 港湾内流入（K・A・物揚場・C/BC・D）のみが専用港収支の対象。Dは2022年8月30日から港内。5/6号機排水路および地下水バイパスは港湾外へ直接放出。</p>
         </div>
       </div>
       <p class="src-line">出典: 東京電力「構内排水路のサンプリングデータ」週次確定流量PDF（流量 m³/秒 × 濃度 Bq/L × 86,400 × 1,000）。付替時期は町田ら(2022) Table 2に準拠</p>
@@ -842,7 +842,7 @@ tr.trb-selected td { background: #eff6ff !important; }
           <ul style="margin:0 0 10px;padding-left:18px">
             <li><b>手法1（CNIC簡易法・2023年8月）</b>：代表地点「<b>港湾内西側</b>」の月平均濃度を使用。専用港面積 <code>254,000 m²</code>、水深（高位 <code>6.0 m</code>／下位 <code>5.5 m</code>）、外洋交換率 <code>0.44 /日</code>（Kanda 2013）、月次換算 <code>30日</code> を乗算。高位は検出値のみ平均、下位はND＝検出限界値置換平均（2023年5月検証値：Cs-137 70〜96億・全β 2,500〜2,900億・H-3 430〜530億 Bq/月と一致）。</li>
             <li><b>手法2（町田ら ボロノイ分割法・2022年）</b>：1〜4号機取水口開渠部（シルトフェンス内側）を除く1F専用港Target Areaを<b>8地点</b>でボロノイ分割し、各地点の月平均濃度×セル海水容積の総和（港湾内インベントリー）に <code>0.44 /日 × 月実日数</code> を乗算。NDは<b>上限（検出限界値）</b>と<b>下限（0）</b>の2値で幅を評価。2023年7月の6号機取水口前→5号機取水口前への移設を自動継承（論文Table 1の2015〜2020年122点に対する中央誤差 <b>1.5%</b>［上限］／<b>2.4%</b>［下限］）。</li>
-            <li><b>経路別逆算（排水路＋サブドレン vs その他経路）</b>：毎週公表される東電「構内排水路」確定流量PDFから日次流量（<code>m³/秒</code>）を取得し、港湾内へ流入する排水路（物揚場・BC・C［2014/6〜］・K［2015/4〜］・A［2018/3〜］）の放出量（<code>濃度×流量×86,400×1,000</code>）を積算。H-3については港湾内排水であるサブドレン等浄化水を加算し、専用港漏洩量推計との差分を<b>「その他経路（護岸地下水浸透・海底土再懸濁・未確認経路等）」</b>として逆算。</li>
+            <li><b>経路別逆算（排水路＋サブドレン vs その他経路）</b>：毎週公表される東電「構内排水路」確定流量PDFから日次流量（<code>m³/秒</code>）を取得し、港湾内へ流入する排水路（物揚場・BC・C［2014/6〜］・K［2015/4〜］・A［2018/3〜］・D［2022/8/30〜］）の放出量（<code>濃度×流量×86,400×1,000</code>）を積算。H-3については港湾内排水であるサブドレン等浄化水を加算し、専用港漏洩量推計との差分を<b>「その他経路（護岸地下水浸透・海底土再懸濁・未確認経路等）」</b>として逆算。</li>
           </ul>
           <h3 style="margin:8px 0 6px;font-size:0.9rem;color:#0f172a">② 解釈上の重要な留意点</h3>
           <ul style="margin:0;padding-left:18px">
@@ -3150,7 +3150,7 @@ function initLeakageControls() {
   );
   $("leakDrainChCsvBtn").onclick = () => downloadCsv(
     `drainage_channels_release_${leakState.nuc}.csv`,
-    ["年月","核種","K排水路(億Bq/月)","A排水路_港内(億Bq/月)","物揚場排水路(億Bq/月)","C/BC排水路(億Bq/月)","港湾内排水路計(億Bq/月)","港湾外排水路参考(億Bq/月)","地下水バイパスH3参考(億Bq/月)"],
+    ["年月","核種","K排水路(億Bq/月)","A排水路_港内(億Bq/月)","物揚場排水路(億Bq/月)","C/BC排水路(億Bq/月)","D排水路(億Bq/月)","港湾内排水路計(億Bq/月)","港湾外排水路参考(億Bq/月)","地下水バイパスH3参考(億Bq/月)"],
     leakDrainChCsvRows
   );
   $("leakSummaryCsvBtn").onclick = () => downloadCsv(
@@ -3281,7 +3281,7 @@ function renderLeakageTab() {
     <div class="leak-eq-box c-drain">
       <div class="leak-eq-title">② 構内排水路（港湾内流入計）</div>
       <div class="leak-eq-val">${leakFmtRange(drMin, drMax)} <span style="font-size:0.78rem;font-weight:600;color:#475569">Bq/月</span></div>
-      <div class="leak-eq-sub">確定流量×濃度（K・A・物揚場・C/BC）<br>${kShare !== null ? `うち最大源 <b>K排水路が約 ${kShare}%</b>` : "港湾内流入4系統の合算"}</div>
+      <div class="leak-eq-sub">確定流量×濃度（K・A・物揚場・C/BC・D）<br>${kShare !== null ? `うち最大源 <b>K排水路が約 ${kShare}%</b>` : "港湾内流入4系統の合算"}</div>
     </div>
     ${nuc === "H-3" ? `
     <div class="leak-eq-op">＋</div>
@@ -3544,7 +3544,7 @@ function renderLeakageTab() {
   const outKey = drainBound === "max" ? "out_max" : "out_min";
   const cTitle = `構内排水路 チャンネル別放出量（${nucLbl}・${drainBound === "max" ? "上限ND=DL" : "下限ND=0"}・月次）`;
   $("leakDrainChTitle").innerHTML = `<span class="leak-step-badge">STEP 3</span>${esc(cTitle)}`;
-  const pK = [], pA = [], pMono = [], pCBC = [], pOutRef = [], pByp = [];
+  const pK = [], pA = [], pMono = [], pCBC = [], pD = [], pOutRef = [], pByp = [];
   leakDrainChCsvRows = [];
   for (const r of flowFiltered) {
     const ts = leakYmTs(r.ym);
@@ -3553,24 +3553,27 @@ function renderLeakageTab() {
     const vK = cm["K排水路"] || 0;
     const vA = cm["A排水路"] || 0;
     const vM = cm["物揚場排水路"] || 0;
+    const vD = cm["D排水路"];
     const vCB = (cm["C排水路"] || 0) + (cm["BC排水路"] || 0);
     const vIn = d?.[inKey] || 0;
     const vOut = d?.[outKey] || 0;
     const vByp = nuc === "H-3" ? (r.byp_h3 || 0) : 0;
-    leakDrainChCsvRows.push([r.ym, nuc, vK || "", vA || "", vM || "", vCB || "", vIn || "", vOut || "", nuc === "H-3" ? (r.byp_h3 ?? "") : ""]);
+    leakDrainChCsvRows.push([r.ym, nuc, vK || "", vA || "", vM || "", vCB || "", vD ?? "", vIn || "", vOut || "", nuc === "H-3" ? (r.byp_h3 ?? "") : ""]);
     if (vK > 0 || !useLog) pK.push({x: ts, y: vK, tip: `${r.ym} K排水路(港内): ${leakFmtOku(vK)}`});
     if (vA > 0) pA.push({x: ts, y: vA, tip: `${r.ym} A排水路(港内・2018/3〜): ${leakFmtOku(vA)}`});
     if (vM > 0 || !useLog) pMono.push({x: ts, y: vM, tip: `${r.ym} 物揚場排水路(港内): ${leakFmtOku(vM)}`});
+    if (vD != null && (vD>0 || !useLog)) pD.push({x:ts,y:vD,tip:r.ym+" D排水路（港内） "+leakFmtOku(vD)});
     if (vCB > 0) pCBC.push({x: ts, y: vCB, tip: `${r.ym} C/BC排水路(港内): ${leakFmtOku(vCB)}`});
-    if (vOut > 0) pOutRef.push({x: ts, y: vOut, tip: `${r.ym} 港湾外排水路参考(D・5/6号・旧A): ${leakFmtOku(vOut)}`});
+    if (vOut > 0) pOutRef.push({x: ts, y: vOut, tip: `${r.ym} 港湾外排水路参考(5/6号・旧A): ${leakFmtOku(vOut)}`});
     if (nuc === "H-3" && vByp > 0) pByp.push({x: ts, y: vByp, tip: `${r.ym} 地下水バイパス(港外参考・H-3): ${leakFmtOku(vByp)}`});
   }
   const chSeries = [
     {name: "K排水路（港内）", color: "#dc2626", points: pK, connect: true, width: 2.2, radius: 2.3, maxGapDays: 70},
     {name: "A排水路（港内・2018/3〜）", color: "#2563eb", points: pA, connect: true, width: 1.7, radius: 2.0, maxGapDays: 70},
     {name: "物揚場排水路（港内）", color: "#16a34a", points: pMono, connect: true, width: 1.6, radius: 1.9, maxGapDays: 70},
+    {name:"D排水路（港内・2022/8末〜）",color:"#9333ea",points:pD,connect:true,width:1.7,radius:2,maxGapDays:70},
     {name: "C/BC排水路（港内）", color: "#d97706", points: pCBC, connect: true, width: 1.5, radius: 1.8, maxGapDays: 70},
-    {name: "港湾外排水路参考（D・5/6号・旧A）", color: "#94a3b8", points: pOutRef, connect: true, dashed: true, width: 1.3, radius: 1.7, maxGapDays: 70},
+    {name: "港湾外排水路参考（5/6号・旧A）", color: "#94a3b8", points: pOutRef, connect: true, dashed: true, width: 1.3, radius: 1.7, maxGapDays: 70},
   ];
   if (nuc === "H-3" && pByp.length) {
     chSeries.push({name: "地下水バイパス参考（港外・H-3）", color: "#64748b", points: pByp, connect: true, dashed: true, width: 1.4, radius: 1.7, maxGapDays: 70});
@@ -3587,7 +3590,7 @@ function renderLeakageTab() {
   $("leakDrainChLegend").innerHTML = chSeries.map(s =>
     `<span><i class="dot" style="background:${s.color}${s.dashed ? ";border-radius:0;height:3px;width:14px" : ""}"></i>${esc(s.name)}</span>`
   ).join("");
-  $("leakDrainChNote").textContent = "※ 港湾内流入分（K・A・物揚場・C/BC）は付替日以降を集計。台風・豪雨月（2015/9、2016/8-9、2019/10、2026/9等）に顕著なピークが見られます。";
+  $("leakDrainChNote").textContent = "※ 港湾内流入分（K・A・物揚場・C/BC・D）は付替日以降を集計。台風・豪雨月（2015/9、2016/8-9、2019/10、2026/9等）に顕著なピークが見られます。";
 
   // Right-side Drainage Channel Summary Table synced with scopeObj
   $("leakDrainTblTitle").textContent = `排水路別内訳（${scopeObj.label}・${nuc}）`;
@@ -3605,6 +3608,7 @@ function renderLeakageTab() {
       {nm: "K排水路", dst: "港内", v: mK, col: "#dc2626"},
       {nm: "A排水路", dst: "港内", v: mA, col: "#2563eb"},
       {nm: "物揚場排水路", dst: "港内", v: mM, col: "#16a34a"},
+      {nm: "D排水路", dst:"港内",v:chVal("D排水路") || 0,col:"#9333ea"},
       {nm: "C / BC排水路", dst: "港内", v: mCB, col: "#d97706"},
     ].map(x => `<tr>
       <td><i class="dot" style="background:${x.col};margin-right:6px"></i><b>${x.nm}</b></td>
@@ -3613,7 +3617,7 @@ function renderLeakageTab() {
       <td style="text-align:right;font-variant-numeric:tabular-nums">${pctOf(x.v)}</td>
     </tr>`).join("") +
     `<tr style="background:#f0fdf4;font-weight:700"><td>港湾内排水路 合計</td><td>港内</td><td style="text-align:right">${leakFmtOku(mInTot, 2)} Bq</td><td style="text-align:right">100%</td></tr>` +
-    `<tr style="color:#64748b"><td>参考：港湾外排水路(D・5/6号)</td><td>港外</td><td style="text-align:right">${leakFmtOku(mOutTot, 2)} Bq</td><td style="text-align:right">対象外</td></tr></tbody>`;
+    `<tr style="color:#64748b"><td>参考：港湾外排水路(5/6号)</td><td>港外</td><td style="text-align:right">${leakFmtOku(mOutTot, 2)} Bq</td><td style="text-align:right">対象外</td></tr></tbody>`;
 
   // --- 4) STEP 4: CNIC Table 1 Style Multi-Pathway Comparison (Synced to top scopeObj) ---
   const alpsBench = PLEAK.meta?.alps_bench || {};
@@ -3647,7 +3651,7 @@ function renderLeakageTab() {
       cs: vorRng("Cs-137"), h3: vorRng("H-3"), beta: vorRng("全β"), note: "下限(ND=0) 〜 上限(ND=DL)、交換率0.44/日", hl: true},
     {path: "専用港漏洩量 推計合計【CNIC簡易法（港湾内西側）】", dest: "専用港→外洋", span: scopeObj.label,
       cs: cnicRng("Cs-137"), h3: cnicRng("H-3"), beta: cnicRng("全β"), note: "下位(ND=DL×5.5m) 〜 高位(検出値×6.0m)", hl: true},
-    {path: "参考：地下水バイパス（H-3）／港湾外排水路（D・5/6号）", dest: "専用港外", span: scopeObj.label,
+    {path: "参考：地下水バイパス（H-3）／港湾外排水路（5/6号）", dest: "専用港外", span: scopeObj.label,
       cs: drOut("Cs-137"), h3: bypH !== null ? `バイパス ${leakFmtOku(bypH)} / 排水路 ${drOut("H-3")}` : drOut("H-3"), beta: drOut("全β"), note: "専用港収支の算定対象外（直接外洋放出）"},
     {path: `参考：ALPS処理水 海洋放出【実績月平均（第1〜${alpsBench.alps_batches || 25}回）】`, dest: "専用港外(1km沖)", span: `2023/8〜${PLEAK.meta?.latest_ym || ""} (${alpsBench.alps_months || "-"}か月)`,
       cs: act["Cs-137"] !== undefined ? `${leakFmtOku(act["Cs-137"], 4)} Bq` : "-",
