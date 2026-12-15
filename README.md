@@ -1,5 +1,7 @@
 # 福一事故各種データ集 自動更新ツール
 
+[引き継ぎガイド](HANDOVER.md) で4テーマの画面・計算ファイル・未解決の課題を確認できます。
+
 ## GitHub Pages 統合版
 
 [広域3D・排水路収支](https://wouldbe-dev.github.io/fukushima-monitoring/Fukushima-Coast-3D.html#budget) ／ [34(6)集水域](https://wouldbe-dev.github.io/fukushima-monitoring/Fukushima-Coast-3D.html#branch) ／ [港内H-3](https://wouldbe-dev.github.io/fukushima-monitoring/Fukushima-Coast-3D.html#sea)

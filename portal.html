@@ -22,15 +22,9 @@ h2{margin:25px 0 12px;font-size:20px}
 p{margin:8px 0;color:#425d66}
 .lead{max-width:48em;margin:10px 0 24px}
 .crumb{font-size:14px;margin-bottom:16px;color:#567078}
-.topics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.topic,.item{display:block;background:#fff;color:inherit;text-decoration:none;border:1px solid #ccdad6;border-radius:10px}
-.topic:hover,.item:hover{border-color:#147467;background:#f0f7f4}
-.topic:hover h2,.item:hover strong{text-decoration:underline;text-underline-offset:4px}
-.topic{display:flex;flex-direction:column;align-items:start;padding:22px;border-top:4px solid #347873}
-.topic h2{font-size:23px;margin:0 0 4px}
-.topic p{flex:1;margin:4px 0 20px}
-.metric{font-size:14px;color:#435d63;border-top:1px solid #dce5e1;padding-top:12px;width:100%}
-.go{color:#07695f;font-weight:600;margin-top:10px}
+.item{display:block;background:#fff;color:inherit;text-decoration:none;border:1px solid #ccdad6;border-radius:10px}
+.item:hover{border-color:#147467;background:#f0f7f4}
+.item:hover strong{text-decoration:underline;text-underline-offset:4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:10px;margin:12px 0 20px}
 .item{padding:15px 17px}.item strong{display:block;font-size:17px}.item p{font-size:14px;margin:5px 0 0}
 .tag{display:inline-block;font-size:12px;border-radius:4px;padding:1px 7px;background:#e3ebea;color:#344c50}
@@ -44,16 +38,85 @@ pre{font:inherit}.muted{font-size:14px}.warning{background:#fff5de;padding:10px 
 .actions{gap:15px}input,select,button{max-width:100%;font:inherit;border:1px solid #a9c0c0;padding:6px 10px;background:white;color:#154a48}button{cursor:pointer}
 iframe{width:100%;height:78vh;min-height:340px;display:block;border:1px solid #b6cbc7;border-radius:8px;background:white;margin-top:12px}
 .focus .mast,.focus .crumb,.focus #desc{display:none}.focus main{max-width:none;width:100%;padding:8px}.focus h1{font-size:18px}.focus iframe{height:calc(100dvh - 72px)}
-@media(max-width:760px){.topics{grid-template-columns:1fr;gap:10px}.topic{padding:15px 17px}.topic h2{font-size:20px}.topic p{margin-bottom:8px}.metric{padding-top:7px}.go{margin-top:5px}.mast-inner{gap:4px 16px}.utility{gap:14px}main{padding-block:18px 40px}}
+/* Home and shared navigation */
+body{background:#f5f8f8;color:#133742}
+.mast{background:white;color:#123b45;border-bottom:1px solid #d9e5e6}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:750;letter-spacing:.015em}
+.brand svg{width:34px;color:#00766f}
+.utility a{color:#215763;text-decoration:none;font-weight:600}
+.utility a:hover,.brand:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible{outline:3px solid #cf720b;outline-offset:3px}
+main:focus{outline:none}
+.homeview{padding-top:22px}
+.overlook{display:grid;grid-template-columns:49% 51%;background:linear-gradient(116deg,#0a303e 16%,#104a55 72%,#115363);color:white;isolation:isolate;overflow:hidden;border-radius:15px;position:relative}
+.hero-copy{padding:29px 0 31px 32px;align-self:center;z-index:1}
+.eyebrow{color:#8ee2cf;font-weight:600;letter-spacing:.09em;font-size:13px;display:flex;align-items:center;gap:9px}
+.eyebrow:before{content:"";height:2px;width:25px;background:#63d1b9}
+.overlook h1{font-size:clamp(25px,3vw,35px);letter-spacing:.02em;line-height:1.36;margin:8px 0}
+.overlook p{color:#d2e7e9;font-size:14px;margin:6px 0 20px}
+.launch{display:flex;gap:10px;flex-wrap:wrap}
+.launch a{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;font-size:15px;font-weight:bold;border-radius:7px;border:1px solid #8abcbf;color:white;text-decoration:none;padding:10px 15px;min-height:45px}
+.launch a:first-child{color:#073c3b;background:#90efcf;border-color:#90efcf}
+.launch a:hover{background:white;color:#0a3f46}
+.overlook a:focus-visible{outline-color:#ffd176}
+.sketch{display:flex;align-items:center;justify-content:flex-end;align-self:stretch;position:relative;pointer-events:none}
+.sketch svg{position:absolute;width:106%;height:100%;right:0}
+.homeview h2{font-size:20px;margin:0}
+.homeview .row{margin:22px 0 11px;gap:6px}
+.homeview .row>a{font-size:14px;font-weight:600}
+.shortcuts,.directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shortcut{display:grid;grid-template-columns:38px auto;gap:5px 12px;align-items:center;padding:18px;background:white;text-decoration:none;color:#143744;border-radius:11px;border:1px solid #cddfe0;box-shadow:0 2px 3px #113b4106}
+.shortcut svg{width:38px;padding:6px;background:#e3f6f1;color:#007968;border-radius:9px}
+.shortcut:nth-child(2) svg{color:#106d9c;background:#e4f2fc}
+.shortcut:nth-child(3) svg{color:#70518a;background:#f1eefa}
+.shortcut strong{font-size:17px;line-height:1.45}
+.shortcut p{font-size:14px;line-height:1.65;margin:4px 0 0;grid-column:1/-1}
+.shortcut:hover,.directory a:hover,.footlinks a:hover{background:#eaf6f3;border-color:#8abbb8;color:#005a56}
+.arrow{display:inline-block;font-weight:400;line-height:1;margin-left:auto}
+.shortcut strong,.directory a{display:flex;align-items:center;gap:6px}
+.shortcut .arrow,.directory .arrow{color:#14776e}
+.directory{border:1px solid #d2e0e0;border-radius:12px;gap:0;background:white;padding:16px 0}
+.directory section{padding:0 19px;min-width:0}
+.directory section+section{border-left:1px solid #dce6e5}
+.directory a{justify-content:space-between;text-decoration:none;padding:8px 6px;color:inherit;font-size:14px;line-height:1.5}
+.directory h3 a{font-size:17px;color:#096760;font-weight:bold;padding:2px 6px 10px;border-bottom:2px solid #dceae7;margin-bottom:3px}
+.directory a .arrow{font-size:17px}
+.footlinks{display:flex;flex-wrap:wrap;gap:4px 20px;margin:13px 0 18px;font-size:14px}
+.footlinks a{padding:6px 0}
+@media(max-width:980px){
+ .hero-copy{padding-left:22px}.launch a{padding:9px 12px;font-size:14px;gap:6px}
+ .shortcut{padding:12px;gap:5px 8px}.shortcut strong{font-size:16px}
+ .directory section{padding:0 9px}
+}
+@media(max-width:820px){
+ .hero-copy{padding:19px}.overlook{grid-template-columns:58% 42%}
+ .sketch svg{width:114%}.overlook p{margin:6px 0 13px}
+ .shortcuts,.directory{grid-template-columns:1fr;gap:9px}
+ .shortcut{padding:13px 15px;gap:2px 13px}.shortcut p{grid-column:2;margin:0;font-size:13px}
+ .shortcut svg{grid-row:1/3}
+ .directory{gap:19px}.directory section+section{border:0}.directory a{padding:11px 9px;font-size:15px}
+ .homeview h2{font-size:18px}.homeview .row{margin-top:17px}
+ .mast-inner{gap:6px}.utility{gap:16px}.utility a{font-size:13px}.brand{font-size:17px;gap:6px}
+}
+@media(max-width:690px){
+ .homeview{padding-top:14px}.mast-inner{min-height:0;padding-block:10px}.brand svg{width:27px}
+ .overlook{display:block;border-radius:11px}.hero-copy{padding:18px 16px 4px}
+ .sketch{height:123px;margin-top:0;overflow:hidden}.sketch svg{width:100%;height:135px}
+ .overlook h1{font-size:clamp(20px,5.9vw,27px)}.eyebrow{font-size:12px}
+ .overlook p{font-size:13px}.launch{gap:7px}.launch a{flex:1 0 auto;font-size:13px;padding:8px 10px;gap:3px}
+ .homeview .row>a{font-size:13px}.homeview .row{margin-bottom:8px}
+}
+@media(max-width:380px){.launch a{font-size:12px;padding-inline:6px}.hero-copy{padding:14px 12px}.shortcut{padding:11px}.homeview .row{gap:4px}.shortcut strong{font-size:15px}}
+
 </style>
 </head>
 <body>
-<header class="mast"><div class="mast-inner"><span class="brand">福島第一モニタリング</span><nav class="utility" aria-label="資料"><a href="#6">解析手法・出典</a><a href="#7">更新状況・CSV</a></nav></div></header>
+<header class="mast"><div class="mast-inner"><a class="brand" href="#0" aria-label="福島第一モニタリング トップ"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="2"><path d="M8 22q4-3 10 0t10 0M8 27q4-3 10 0t10 0"/><path d="M10 17v-5m7 5V7m7 10v-7" stroke="#a0f5ce" stroke-width="3"/></g></svg>福島第一モニタリング</a><nav class="utility" aria-label="資料"><a href="#2">3D一覧</a><a href="#6">解析手法・出典</a><a href="#7">更新状況・CSV</a></nav></div></header>
 <main id="view" tabindex="-1"></main>
 
 <script>
 const D=/*DATA*/, el=id=>document.getElementById(id),v=el('view');
-const groups=['観測と解析の全体像','観測記録','3Dで位置を確認','護岸の地下水','港湾の収支','個別調査と仮説','解析手法・出典','更新状況・CSV'];
+const groups=['3Dモデルと環境分析','観測記録','3Dで位置を確認','護岸の地下水','港湾の収支','個別調査と仮説','解析手法・出典','更新状況・CSV'];
 const model='Fukushima-1F-3D.html',dash='Integrated-dashboard.html',wide='shore.html#wide';
 const tools={
 map:[1,'海側の観測地図',dash+'#seaside_map','実測値','護岸から沿岸20kmまで。採水地点と濃度を確認。'],
@@ -88,14 +151,6 @@ function plot(){
  const y=t=>142-t*260,x=i=>41+i*348/(D.graph.length-1);
  return '<svg viewBox="0 0 410 165" role="img" aria-label="潮位指標と既存の交換率の比較">'+[.44,.2,0].map(k=>'<path d="M40 '+y(k)+'H392" stroke="'+(k===.44?'#ffcb7a':'#48717b')+'" stroke-dasharray="4 3"/><text x="3" y="'+(y(k)+4)+'" fill="#c6dde0" font-size="11">'+k+'</text>').join('')+'<text x="388" y="19" text-anchor="end" fill="#ffcb7a" font-size="11">従来の仮定　0.44 /日</text>'+D.graph.map(([m,t],i)=>t==null?'':'<rect x="'+(x(i)-3)+'" y="'+y(t)+'" width="6" height="'+(142-y(t))+'" fill="#59cfc1"><title>'+m+'　'+t.toFixed(3)+'</title></rect>').join('')+'<text x="40" y="159" fill="white" font-size="11">'+D.graph[0][0]+'</text><text x="392" y="159" text-anchor="end" fill="white" font-size="11">'+D.last+'</text></svg>'
 }
-const topics=[
- {id:1,description:'海側の採水地点、井戸や建屋の水質・水位、魚介類の測定結果を確認できます。',
-  metric:'地点索引　'+D.sites+' 系列',action:'観測値を見る'},
- {id:3,description:'建屋・護岸の位置と採水深度を照合し、地下水の変化を説明する仮説を検討できます。',
-  metric:'個別調査　No.1-6 と周辺の観測孔',action:'構造と調査を見る'},
- {id:4,description:'排水・地下水・海底土からの寄与を試算し、海水交換の仮定で結果がどう変わるか比較できます。',
-  metric:'月別収支　'+D.first+' 〜 '+D.last,action:'収支の推計を見る'}
-];
 const tag=s=>'<span class="tag '+s+'">'+s+'</span>';
 const head=t=>'<h1>'+t+'</h1>';
 const link=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+' ↗</a>';
@@ -105,11 +160,80 @@ function item(id,title,description){
 function cards(keys){
  return '<div class="grid">'+keys.map(k=>item(k,tools[k][1],tools[k][4])).join('')+'</div>'
 }
-function home(){
- v.innerHTML=head('観測と解析の全体像')+
-  '<p class="lead">福島第一の敷地から港外まで、測定された値と、その値を使った地下水・港湾の解析をたどれます。</p>'+
-  '<div class="topics">'+topics.map(t=>'<a class="topic" href="#'+t.id+'"><h2>'+groups[t.id]+'</h2><p>'+t.description+'</p><span class="metric">'+t.metric+'</span><span class="go">'+t.action+' →</span></a>').join('')+'</div>'+notice(true);
+function overviewDrawing(){
+ // Schematic of the waterfront. Axes are south and seaward, with heights exaggerated.
+ const P=([x,z,h=0])=>[+(187+x*.267-z*.182).toFixed(1),+(61+x*.062+z*.136-h).toFixed(1)];
+ let art='<svg viewBox="0 0 565 245" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="seaGrid" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .23 -.78 .58 0 0)"><path d="M0 32V0H32" fill="none" stroke="#9be5de" stroke-opacity=".22"/></pattern><linearGradient id="mist"><stop stop-color="white" stop-opacity="0"/><stop offset=".22" stop-color="white"/><stop offset="1" stop-color="white"/></linearGradient><mask id="fadeGrid"><rect width="565" height="245" fill="url(#mist)"/></mask></defs><g mask="url(#fadeGrid)"><rect width="565" height="245" fill="url(#seaGrid)"/>';
+ function draw(ps,fill,edge='none',w=1,close=true){
+  art+='<path d="M'+ps.map(p=>P(p).join(' ')).join('L')+(close?'Z':'')+'" fill="'+fill+'" stroke="'+edge+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
+ }
+ function block(x,z,w,d,h,top='#e5f9ef',end='#8ecac1',side='#4a949a'){
+  draw([[x,z+d],[x+w,z+d],[x+w,z+d,h],[x,z+d,h]],side);
+  draw([[x+w,z],[x+w,z+d],[x+w,z+d,h],[x+w,z,h]],end);
+  draw([[x,z,h],[x+w,z,h],[x+w,z+d,h],[x,z+d,h]],top,'#e0fff7',.45);
+ }
+ const edge=[[-250,35],[190,35],[460,0],[570,0],[570,98],[1340,98],[1490,15]];
+ draw([...edge,[1490,-370],[-250,-370]],'#246668','#6ea8a4',.7);
+ draw(edge,'none','#84dfce',2,false);
+ for(const h of [30,78,126]){
+   draw(edge.map(([x,z])=>[x,z,-h*.26]),'none','#58e4cd',.65,false)
+ }
+ for(const x of [60,240,450,570,780,970,1150,1280]){
+  draw([[x,-280],[x,-93],[x+10,-68],[x+10,0]],'none','#58918f',2,false)
+ }
+ draw([[-110,-33],[400,-33],[541,-64],[1410,-64]],'none','#83b4aa',1.6,false);
+ for(const [x,z] of [[10,-91],[150,-91],[641,-92],[785,-92],[930,-92],[1074,-92]]){
+  block(x-9,z-7,113,99,3,'#92bfb4');
+  block(x,z,79,66,28);
+  block(x+12,z+9,54,44,32);
+  block(x+83,z+29,28,34,13,'#baded0');
+  block(x-14,z+84,126,50,15,'#beeae0');
+  for(let i=1;i<6;i++)draw([[x+i*18,z+86,15],[x+i*18,z+133,15]],'none','#518e90',.7,false);
+  for(let i=0;i<4;i++)block(x+4+i*24,z+150,16,20,4,'#80bbb7')
+ }
+ for(const x of [323,375,423,510,1220,1270])block(x,10,38,30,8,'#afd4c6');
+ for(const wall of [[[-122,39],[-122,198],[265,198],[668,525]],[[795,706],[1212,254],[1212,187],[1340,187]],[[574,180],[1207,180]],[[281,32],[281,192]],[[606,108],[606,146],[843,146],[843,106]]]){
+   draw(wall,'none','#134451',8,false);draw(wall.map(([x,z])=>[x,z,3]),'none','#87bebc',5,false);
+   draw(wall.map(([x,z])=>[x,z,5]),'none','#caeee1',.8,false)
+ }
+ draw([[667,528],[793,704]],'none','#57cec6',1,false);
+ for(const [label,p,dx,dy] of [['5・6号機',[112,36,9],-62,32],['1〜4号機',[1038,90,8],54,57],['専用港',[736,358],-74,40]]){
+  const [x,y]=P(p);
+  art+='<path d="M'+x+' '+y+'v'+(dy-14)+'l'+dx+' 14" fill="none" stroke="#b8efe2" stroke-width="1"/><circle cx="'+x+'" cy="'+y+'" r="6.5" fill="#ffc672" opacity=".25"/><circle cx="'+x+'" cy="'+y+'" r="3.2" fill="#ffcf7d"/><text x="'+(x+dx)+'" y="'+(y+dy+17)+'" fill="#e9fafa" font-family="sans-serif" font-size="15" paint-order="stroke" stroke="#104553" stroke-width="4" text-anchor="middle" font-weight="bold">'+label+'</text>'
+ }
+ return art+'</g></svg>'
 }
+function home(){
+ const icons=[
+  '<path d="M5 4v5q0 3 3 3h8q3 0 3-3V4M12 12v8M9 17l3 3 3-3"/><circle cx="5" cy="4" r="2"/><circle cx="19" cy="4" r="2"/>',
+  '<path d="M2 10q2-3 5 0t5 0 5 0 5 0M2 15q2-3 5 0t5 0 5 0 5 0M2 20q2-3 5 0t5 0 5 0 5 0M12 2v5M9 4l3 3 3-3"/>',
+  '<path d="M3 21h18M5 18v-6h3v6m3 0V5h3v13m3 0V9h3v9"/>'
+ ];
+ const studies=[
+  ['k346','34(6)の集水域','3・4号機側の集水範囲と採水前の雨量、Cs-137濃度を照合。'],
+  ['returnH3','放出期間中の港内H-3','処理水の放出回ごとに港内外の濃度差と戻り量の試算を比較。'],
+  ['budget3d','排水路と護岸の地下水収支','5排水路と護岸からの流入を分け、港湾収支への寄与を試算。']
+ ];
+ const sections=[
+  [1,'観測記録',[['water','水質・水位の時系列'],['map','海側の採水地点'],['map3d','濃度の3D地図（保存版）'],['plant','建屋・排水・設備'],['fish','魚介類・海藻']]],
+  [3,'護岸の地下水',[['north56','5・6号機の地下水'],['mono','物揚場排水路'],['quay','遮水壁の範囲外と物揚場'],['flow','地下水の流れの仮説'],['building','建屋滞留水と周辺の地下水位']]],
+  [4,'港湾の収支',[['wide','海水交換率と濃度分布'],['gwater','地下水で説明できる残差'],['budget','複数経路の月別収支'],['bed','海底土と浮遊物質'],['base','従来の海洋流出推計']]]
+ ];
+ const arrow='<span class="arrow" aria-hidden="true">→</span>';
+ v.innerHTML='<section class="overlook"><div class="hero-copy"><div class="eyebrow">福島第一原子力発電所</div>'+
+ head('地下構造と専用港を3Dで見る')+
+ '<p>建屋・観測孔・遮水壁の位置と水の動きを調べる。</p>'+
+ '<div class="launch"><a href="#coast">1〜6号機・専用港'+arrow+'</a><a href="#three">1〜4号機の詳細'+arrow+'</a></div></div>'+
+ '<div class="sketch">'+overviewDrawing()+'</div></section>'+
+ '<div class="row"><h2>個別の分析</h2><a href="#2">3D画面の一覧 →</a></div><div class="shortcuts">'+
+ studies.map(([key,label,desc],i)=>'<a class="shortcut" href="#'+key+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg><strong>'+label+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
+ '<div class="row"><h2>テーマ別に調べる</h2><a href="#7">観測・分析データ '+D.files.length+' 件 →</a></div>'+
+ '<div class="directory">'+sections.map(([num,title,entries])=>'<section><h3><a class="topiclink" href="#'+num+'">'+title+arrow+'</a></h3>'+
+ entries.map(([id,text])=>'<a href="#'+id+'">'+text+'<span class="arrow" aria-hidden="true">›</span></a>').join('')+'</section>').join('')+'</div>'+
+ '<nav class="footlinks" aria-label="関連資料"><a href="No1-6.html">No.1-6の長期上昇</a><a href="#oct">10月9日の3孔の比較</a><a href="#5">個別調査と仮説台帳</a><a href="#6">解析手法・出典</a><a href="Integrated-dashboard.html">従来のダッシュボード</a></nav>'+
+ '<p class="muted">地点索引 '+D.sites+' 系列　／　月別収支 '+D.first+' 〜 '+D.last+'<br>3Dは公開資料から復元した概念図です。流向や供給源には仮説を含みます。</p>'+notice(true);
+}
+
 function notice(withLink=false){
  if(!D.status.issues&&!D.failed.length)return '';
  const warnings=[];
@@ -143,7 +267,7 @@ function themePage(g){
   v.insertAdjacentHTML('beforeend','<h2>地点と時系列</h2>'+cards(['map','water','map3d'])+'<h2>設備と生物試料</h2>'+cards(['plant','fish']));
   break;
  case 2:
-  v.insertAdjacentHTML('beforeend',cards(['coast','budget3d','k346','returnH3','mono','quay','north56','three','core','map3d','wide']));
+  v.insertAdjacentHTML('beforeend',cards(['coast','three','k346','returnH3','budget3d','mono','quay','north56','core','flow','path','map3d','wide']));
   break;
  case 3:
   v.insertAdjacentHTML('beforeend','<h2>観測からたどる</h2><div class="grid"><a class="item" href="No1-6.html"><strong>No.1-6のCs-137はいつから上がったか →</strong><p>工事前の長期上昇と、試料から判断できる範囲。</p></a>'+
@@ -178,6 +302,7 @@ function route(){
  const t=Object.hasOwn(tools,id)?tools[id]:null;
  const g=t?t[0]:id==='review'?6:/^[0-7]$/.test(id)?Number(id):0;
  document.body.classList.remove('focus');
+ v.classList.toggle('homeview',!g);
  if(t)detail(t);
  else if(id==='review')v.innerHTML='<p class="warning">保存版の検証記録です。本文中の初期条件と集計期間は作成当時のものです。</p><article>'+D.review+'</article>';
  else if(g===7)library();
