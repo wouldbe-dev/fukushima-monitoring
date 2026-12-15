@@ -161,9 +161,9 @@ function cards(keys){
  return '<div class="grid">'+keys.map(k=>item(k,tools[k][1],tools[k][4])).join('')+'</div>'
 }
 function overviewDrawing(){
- // Schematic of the waterfront. Axes are south and seaward, with heights exaggerated.
- const P=([x,z,h=0])=>[+(187+x*.267-z*.182).toFixed(1),+(61+x*.062+z*.136-h).toFixed(1)];
- let art='<svg viewBox="0 0 565 245" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="seaGrid" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .23 -.78 .58 0 0)"><path d="M0 32V0H32" fill="none" stroke="#9be5de" stroke-opacity=".22"/></pattern><linearGradient id="mist"><stop stop-color="white" stop-opacity="0"/><stop offset=".22" stop-color="white"/><stop offset="1" stop-color="white"/></linearGradient><mask id="fadeGrid"><rect width="565" height="245" fill="url(#mist)"/></mask></defs><g mask="url(#fadeGrid)"><rect width="565" height="245" fill="url(#seaGrid)"/>';
+ // Offshore view. South (+x) projects down-left, seaward (+z) down-right.
+ const P=([x,z,h=0])=>[+(413-x*.267+z*.182).toFixed(1),+(61+x*.062+z*.136-h).toFixed(1)];
+ let art='<svg viewBox="0 0 565 245" role="img" aria-label="海側から見た福島第一の概略図。手前が専用港、左が南側の1〜4号機、右が北側の5・6号機。" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="seaGrid" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="matrix(1 -.23 .78 .58 0 0)"><path d="M0 32V0H32" fill="none" stroke="#9be5de" stroke-opacity=".22"/></pattern><linearGradient id="mist"><stop stop-color="white" stop-opacity="0"/><stop offset=".18" stop-color="white"/><stop offset="1" stop-color="white"/></linearGradient><mask id="fadeGrid"><rect width="565" height="245" fill="url(#mist)"/></mask></defs><g mask="url(#fadeGrid)"><rect width="565" height="245" fill="url(#seaGrid)"/>';
  function draw(ps,fill,edge='none',w=1,close=true){
   art+='<path d="M'+ps.map(p=>P(p).join(' ')).join('L')+(close?'Z':'')+'" fill="'+fill+'" stroke="'+edge+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
  }
@@ -197,11 +197,13 @@ function overviewDrawing(){
    draw(wall.map(([x,z])=>[x,z,5]),'none','#caeee1',.8,false)
  }
  draw([[667,528],[793,704]],'none','#57cec6',1,false);
- for(const [label,p,dx,dy] of [['5・6号機',[112,36,9],-62,32],['1〜4号機',[1038,90,8],54,57],['専用港',[736,358],-74,40]]){
+ for(const [label,p,dx,dy] of [['5・6号機',[112,36,9],62,32],['1〜4号機',[1038,90,8],-36,57],['専用港',[736,358],74,40]]){
   const [x,y]=P(p);
   art+='<path d="M'+x+' '+y+'v'+(dy-14)+'l'+dx+' 14" fill="none" stroke="#b8efe2" stroke-width="1"/><circle cx="'+x+'" cy="'+y+'" r="6.5" fill="#ffc672" opacity=".25"/><circle cx="'+x+'" cy="'+y+'" r="3.2" fill="#ffcf7d"/><text x="'+(x+dx)+'" y="'+(y+dy+17)+'" fill="#e9fafa" font-family="sans-serif" font-size="15" paint-order="stroke" stroke="#104553" stroke-width="4" text-anchor="middle" font-weight="bold">'+label+'</text>'
  }
- return art+'</g></svg>'
+ const [x0,y0]=P([0,0]),[xn,yn]=P([-1000,0]);
+ const north=Math.atan2(yn-y0,xn-x0)*180/Math.PI;
+ return art+'<g fill="#e9fafa" transform="translate(475 33)"><path transform="rotate('+north+')" d="M0 -1H27L23 -6L42 0L23 6L27 1H0Z"/><text x="47" y="-4" font-size="16" font-weight="bold">北</text></g></g></svg>'
 }
 function home(){
  const icons=[
