@@ -9,8 +9,10 @@ BASE=Path(__file__).resolve().parent
 CACHE=BASE/"cache"/"water_points.json.gz"
 ROOT="https://www.tepco.co.jp/decommission/data/daily_analysis/"
 
+HEADERS={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) fukushima-water/1.0"}
+
 def request(url):
-    res=requests.get(url,timeout=(6,20))
+    res=requests.get(url,headers=HEADERS,timeout=(6,20))
     res.raise_for_status()
     return res.content
 
@@ -101,25 +103,30 @@ def read_cache():
     if choices:return max(choices,key=lambda x:x[2].get("checked","") if len(x)>2 else "")
     raise ValueError("Missing water baseline")
 
-def update():
+def update(backfill_from=None):
     sources,series,*meta=read_cache()
     plans={}
     now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     fy=now.year-int(now.month<4)
+    years=['index',fy-1]
+    if backfill_from is not None:
+        years=['index']+list(range(backfill_from,fy))
     failures=[]
     for key in ('unit1_4','groundwater','retained_water'):
-        for year in ('index',fy-1):
+        for year in years:
             try:plans.update(discover(key,year))
             except Exception as exc:failures.append([key,str(year),str(exc)[:100]])
     def load(url):
         try:return url,parse(request(url),*plans[url]),None
         except Exception as exc:return url,{},str(exc)[:100]
     count=0
+    used_idxs={r[1] for rows in series.values() for r in rows}
     with ThreadPoolExecutor(4) as pool:
         for url,new,error in pool.map(load,plans):
             if error:failures.append([url,error]);continue
             if not new:
-                if url in sources:failures.append([url,'empty export, old rows kept'])
+                if url in sources and sources.index(url) in used_idxs:
+                    failures.append([url,'empty export, old rows kept'])
                 continue
             if url not in sources:sources.append(url)
             idx=sources.index(url)
@@ -145,4 +152,8 @@ def update():
     if failures:print(failures[:2])
     if not count:raise RuntimeError("Water refresh failed. Previous data preserved.")
 
-if __name__=='__main__':update()
+if __name__=='__main__':
+    import argparse
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--backfill',type=int,default=None,help='Start fiscal year for historical backfill (e.g. 2019)')
+    update(ap.parse_args().backfill)

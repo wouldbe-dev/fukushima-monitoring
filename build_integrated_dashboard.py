@@ -570,14 +570,67 @@ tr.trb-selected td { background: #eff6ff !important; }
 }
 .leak-details > summary::after { content: "▼ 詳しく見る"; font-size: 0.78rem; color: #1d4ed8; font-weight: 600; }
 .leak-details[open] > summary::after { content: "▲ 閉じる"; }
+.head-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.14);
+}
+.head-tools-lbl {
+  font-size: 0.74rem;
+  color: #93c5fd;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-right: 2px;
+}
+.head-tools a, .head-tools button {
+  font-size: 0.78rem !important;
+  padding: 5px 10px !important;
+  border-radius: 6px !important;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-decoration: none;
+  border: 1px solid rgba(255,255,255,0.22) !important;
+}
+.st-span-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.78rem;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 5px 10px;
+  margin-bottom: 8px;
+}
+.st-span-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+}
+.st-span-tag.new { background: #dcfce7; color: #166534; }
+.st-span-tag.csv { background: #fef3c7; color: #92400e; }
+.st-span-tag.old { background: #e2e8f0; color: #475569; }
 </style>
 </head>
 <body>
 <header>
   <div class="head-top">
     <h1>福島第一原子力発電所 統合モニタリング ダッシュボード</h1>
-    <a id="waterExplorer" style="background:#156763;color:white;border-radius:6px;padding:7px 12px;white-space:nowrap;text-decoration:none" href="./water.html" target="_blank" rel="noopener">水質・水位の比較 ↗</a>
     <div class="head-meta" id="headMeta"></div>
+  </div>
+  <div class="head-tools">
+    <span class="head-tools-lbl">関連ビュー</span>
+    <a id="waterExplorer" style="background:#156763;color:white;border-radius:6px;padding:7px 12px;white-space:nowrap;text-decoration:none" href="./water.html" target="_blank" rel="noopener">水質・水位の比較 ↗</a>
   </div>
   <nav class="tabs">
     <button class="tab-btn active" data-tab="seaside_map">🗺️ 海側サンプリングマップ</button>
@@ -667,6 +720,7 @@ tr.trb-selected td { background: #eff6ff !important; }
           </div>
         </div>
         <div class="pill-row" id="stMediaPills"></div>
+        <div class="st-span-bar" id="stSpanBar"></div>
         <div class="controls" style="padding:7px 10px;margin-bottom:10px">
           <div class="ctrl-group"><label>核種</label><select id="stNucSel"></select></div>
           <div class="ctrl-group"><label>比較地点</label><select id="stCompareSel"></select></div>
@@ -1339,11 +1393,36 @@ const MAP_META = {
   },
 };
 
+// Compute dynamic recency cutoffs from the latest observation date in STATIONS
+const LATEST_OBS_DATE = (() => {
+  let mx = "";
+  for (const st of Object.values(STATIONS)) {
+    for (const rows of Object.values(st.media || {})) {
+      if (rows && rows.length && rows[rows.length - 1][0] > mx) mx = rows[rows.length - 1][0];
+    }
+  }
+  return mx || new Date().toISOString().slice(0, 10);
+})();
+function shiftIsoDays(iso, deltaDays) {
+  const t = Date.parse(iso);
+  return isNaN(t) ? iso : new Date(t + deltaDays * 86400000).toISOString().slice(0, 10);
+}
+const RECENT_1Y_CUT = shiftIsoDays(LATEST_OBS_DATE, -365);
+const RECENT_90D_CUT = shiftIsoDays(LATEST_OBS_DATE, -90);
+
+function stationCoverageTag(st, firstDate, latestDate) {
+  if (!firstDate || !latestDate) return { text: "データなし", cls: "old" };
+  if (st.legacy || latestDate < "2020-01-01") return { text: "廃止・旧地点", cls: "old" };
+  if (firstDate >= "2022-01-01") return { text: "2022年〜 新設/付替", cls: "new" };
+  if (st.group === "coastal" && firstDate >= "2019-11-01") return { text: "2019/11〜 CSV公開以降", cls: "csv" };
+  return { text: "長期観測", cls: "" };
+}
+
 function stationStatForMap(st, layer, nuc, statMode) {
   const mediaOrder = layer === "all" ? ["seawater","drain","well","seabed","fish_cs","fish_h3","seaweed","fish_sr"]
     : layer === "biota" ? ["fish_cs","fish_h3","seaweed","fish_sr"] : [layer];
-  const nowCut = "2025-12-01";
-  const cut90 = "2026-09-01";
+  const nowCut = RECENT_1Y_CUT;
+  const cut90 = RECENT_90D_CUT;
   for (const m of mediaOrder) {
     const rows = st.media[m];
     if (!rows || !rows.length) continue;
@@ -1352,12 +1431,13 @@ function stationStatForMap(st, layer, nuc, statMode) {
     if (!nDef && nuc === "Cs-137") nDef = meta.nucs.find(x => x.k === "Cs合計");
     if (!nDef) continue;
     const idx = nDef.i;
-    let latest = null, latestDate = "", allMax = null, recMax = null, earlyMax = null, max90 = null;
+    let latest = null, firstDate = "", latestDate = "", allMax = null, recMax = null, earlyMax = null, max90 = null;
     let recSum = 0, recN = 0, anyObs = false;
     for (const r of rows) {
       const v = r[idx];
       if (v === null || v === undefined || v === "-") continue;
       anyObs = true;
+      if (!firstDate) firstDate = r[0];
       latestDate = r[0];
       latest = typeof v === "number" ? v : "ND";
       if (r[0] >= nowCut) {
@@ -1379,7 +1459,7 @@ function stationStatForMap(st, layer, nuc, statMode) {
     }
     const recMean = recN ? recSum / recN : 0;
     const alert = (max90 !== null && recMean > 0 && max90 >= recMean * 3 && max90 >= 10);
-    return {media: m, unit: meta.unit, val, latestDate, allMax, recMax, earlyMax, max90, alert, count: rows.length};
+    return {media: m, unit: meta.unit, val, firstDate, latestDate, allMax, recMax, earlyMax, max90, alert, count: rows.length};
   }
   return null;
 }
@@ -1532,7 +1612,7 @@ function renderStationChart() {
   const useLog = $("stScaleBtn").dataset.log === "1";
 
   const detVals = [], recVals = [];
-  let latestStr = "-", latestDate = "-";
+  let latestStr = "-", firstDate = "-", latestDate = "-";
   let sumLo = 0, sumHi = 0, nValid = 0;
   const ptsDet = [], ptsLim = [];
   for (const r of rows) {
@@ -1540,13 +1620,14 @@ function renderStationChart() {
     if (v === null || v === undefined || v === "-") continue;
     const ts = Date.parse(r[0]);
     const extra = r[5] && typeof r[5] === "string" ? `\n試料: ${r[5]}` : "";
+    if (firstDate === "-") firstDate = r[0];
     latestDate = r[0];
     nValid++;
     if (typeof v === "number") {
       detVals.push(v);
       sumLo += v;
       sumHi += v;
-      if (r[0] >= "2025-12-01") recVals.push(v);
+      if (r[0] >= RECENT_1Y_CUT) recVals.push(v);
       latestStr = fmtNum(v, 3);
       ptsDet.push({x: ts, y: v, tip: `${r[0]} | ${st.label}\n${meta.label} ${nucKey}: ${fmtNum(v, 4)} ${meta.unit}${extra}`});
     } else {
@@ -1558,6 +1639,9 @@ function renderStationChart() {
       }
     }
   }
+  const spanTag = stationCoverageTag(st, firstDate === "-" ? "" : firstDate, latestDate === "-" ? "" : latestDate);
+  const yrsSpan = (firstDate !== "-" && latestDate !== "-") ? (Number(latestDate.slice(0,4)) - Number(firstDate.slice(0,4)) + 1) : 0;
+  $("stSpanBar").innerHTML = `<span class="st-span-tag ${spanTag.cls}">${esc(spanTag.text)}</span><span>収録期間: <b>${esc(firstDate)}</b> 〜 <b>${esc(latestDate)}</b>${yrsSpan ? `（${yrsSpan}年・${fmtInt(nValid)}件）` : ""}</span>`;
   const nObs = nValid;
   const meanLo = nValid ? sumLo / nValid : null;
   const meanHi = nValid ? sumHi / nValid : null;
@@ -1645,11 +1729,11 @@ function renderStationChart() {
   $("stLegend").innerHTML = legHtml;
   $("stNote").textContent = `${meta.label} / 全 ${rows.length} 件（検出 ${detVals.length}件・限界未満 ${ptsLim.length}件） ※平均の下限はND=0、上限はND=検出限界値(DL)で算出`;
   const stSrcMap = {
-    seawater: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/seawater/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（海水）」CSV</a> ＋ 2tb-east過去PDF（2013〜2019年）`,
-    seawater_btm: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/seawater/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（底層・下層海水）」CSV</a>`,
-    well: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/groundwater/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（護岸地下水観測孔）」CSV</a> ＋ 2tb-east過去PDF（2013〜2019年）`,
+    seawater: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/off-site/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（発電所構外・一般）」CSV</a> ＋ 2tb-east過去PDF（2013〜2019年）`,
+    seawater_btm: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/off-site/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（底層・下層海水）」CSV</a>`,
+    well: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/unit1_4/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（1〜4号機 護岸地下水観測孔）」CSV</a> ＋ 2tb-east過去PDF（2013〜2019年）`,
     drain: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/drainage_channel/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（構内排水路）」CSV</a> ＋ 構内排水路PDF（2018〜2019年補完）`,
-    seabed: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/seawater/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（海底土）」CSV</a>`,
+    seabed: `出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/off-site/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（海底土）」CSV</a>`,
     fish_cs: `出典: <a href="https://www.tepco.co.jp/decommission/data/analysis/index-j.html" target="_blank" rel="noopener">東京電力「魚介類の核種分析結果（港湾内／20km圏内）」公表PDF</a>`,
     fish_h3: `出典: <a href="https://www.tepco.co.jp/decommission/data/analysis/index-j.html" target="_blank" rel="noopener">東京電力「魚介類のトリチウム分析結果」公表PDF</a>`,
     fish_sr: `出典: <a href="https://www.tepco.co.jp/decommission/data/analysis/index-j.html" target="_blank" rel="noopener">東京電力「魚介類のストロンチウム90分析結果」公表PDF</a>`,
@@ -1680,14 +1764,17 @@ function renderMapStationTable() {
         const ratio = s.recMax / s.earlyMax;
         ratioStr = ratio < 0.5 ? `1/${Math.max(2, Math.round(1 / ratio))} (↓${((1 - ratio) * 100).toFixed(0)}%)`
                  : ratio > 1.2 ? `×${ratio.toFixed(1)} (上昇)` : `ほぼ横ばい`;
-      } else if (s.latestDate >= "2025-12-01") {
+      } else if (s.latestDate >= RECENT_1Y_CUT) {
         ratioStr = "直近ND (大幅低下)";
       }
     }
     if (s && s.alert) ratioStr = (ratioStr === "-" ? "" : ratioStr + " ") + "⚠変動注視";
+    const spanTag = stationCoverageTag(st, s ? s.firstDate : "", s ? s.latestDate : "");
     list.push({
       sid: st.id, grp: grpLbl[st.group] || st.group, label: st.label, mediaNames: mNames,
+      firstDate: s ? s.firstDate : "-",
       latestDate: s ? s.latestDate : "-",
+      spanTag,
       valNum: s && typeof s.val === "number" ? s.val : -1,
       valStr: s ? (typeof s.val === "number" ? fmtNum(s.val, 3) : s.val) : "-",
       earlyStr: s && s.earlyMax !== null ? fmtNum(s.earlyMax, 2) : "-",
@@ -1713,10 +1800,11 @@ function renderMapStationTable() {
   list.sort((a,b) => b.valNum - a.valNum || b.allMax - a.allMax);
   mapTableCache = list;
   const tbl = $("mapStationTable");
-  tbl.innerHTML = `<thead><tr><th>区分</th><th>地点名</th><th>収録媒体</th><th>最新日</th><th class="num">${esc(nuc)} 表示値</th><th class="num">初期最大(〜2014)</th><th>長期変化 / 変動</th><th class="num">全期間最大</th><th>単位</th><th class="num">件数</th></tr></thead><tbody>` +
+  tbl.innerHTML = `<thead><tr><th>区分</th><th>地点名</th><th>収録媒体</th><th>収録期間（開始〜最新）</th><th class="num">${esc(nuc)} 表示値</th><th class="num">初期最大(〜2014)</th><th>長期変化 / 変動</th><th class="num">全期間最大</th><th>単位</th><th class="num">件数</th></tr></thead><tbody>` +
     list.map(x => `<tr class="clickable" data-sid="${esc(x.sid)}">
       <td>${esc(x.grp)}</td><td><b>${esc(x.label)}</b></td><td style="color:var(--muted)">${esc(x.mediaNames)}</td>
-      <td>${x.latestDate}</td><td class="num"><b>${esc(x.valStr)}</b></td><td class="num">${esc(x.earlyStr)}</td>
+      <td style="white-space:nowrap">${x.firstDate !== "-" ? `${x.firstDate.slice(0,7)}〜${x.latestDate.slice(0,7)}` : "-"} <span class="st-span-tag ${x.spanTag.cls}">${esc(x.spanTag.text)}</span></td>
+      <td class="num"><b>${esc(x.valStr)}</b></td><td class="num">${esc(x.earlyStr)}</td>
       <td style="${x.alert?'color:#b45309;font-weight:700':'color:var(--muted)'}">${esc(x.ratioStr)}</td>
       <td class="num">${esc(x.allMaxStr)}</td><td>${esc(x.unit)}</td><td class="num">${fmtInt(x.cnt)}</td>
     </tr>`).join("") + "</tbody>";
@@ -1755,8 +1843,8 @@ $("stBtmOverlayChk").addEventListener("change", renderStationChart);
 }));
 $("mapTblSearch").addEventListener("input", renderMapStationTable);
 $("mapTblCsvBtn").onclick = () => {
-  downloadCsv("fukushima_seaside_stations.csv", ["区分","地点名","収録媒体","最新日","表示値","初期最大(~2014)","長期変化","全期間最大","単位","件数"],
-    mapTableCache.map(x => [x.grp,x.label,x.mediaNames,x.latestDate,x.valStr,x.earlyStr,x.ratioStr,x.allMaxStr,x.unit,x.cnt]));
+  downloadCsv("fukushima_seaside_stations.csv", ["区分","地点名","収録媒体","収録開始日","最新日","状態","表示値","初期最大(~2014)","長期変化","全期間最大","単位","件数"],
+    mapTableCache.map(x => [x.grp,x.label,x.mediaNames,x.firstDate,x.latestDate,x.spanTag.text,x.valStr,x.earlyStr,x.ratioStr,x.allMaxStr,x.unit,x.cnt]));
 };
 $("stNucSel").addEventListener("change", renderStationChart);
 $("stCompareSel").addEventListener("change", renderStationChart);

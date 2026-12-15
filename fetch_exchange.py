@@ -1,13 +1,14 @@
 import datetime as dt,calendar,re,json,urllib.request as url,concurrent.futures as cf
 from pathlib import Path
 D=Path(__file__).resolve().parent/'data'
+HEADERS={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) fukushima-exchange/1.0'}
 def fetch(u):
-    return url.urlopen(u,timeout=12).read().decode('ascii','ignore')
+    return url.urlopen(url.Request(u,headers=HEADERS),timeout=12).read().decode('ascii','ignore')
 def read(key):
     try:
         if key.startswith('w'):
             y,m=map(int,key[1:].split('-'))
-            h=url.urlopen(f'https://www.data.jma.go.jp/stats/etrn/view/daily_a1.php?prec_no=36&block_no=0295&year={y}&month={m}&day=&view=p1',timeout=12).read().decode('utf8','ignore')
+            h=url.urlopen(url.Request(f'https://www.data.jma.go.jp/stats/etrn/view/daily_a1.php?prec_no=36&block_no=0295&year={y}&month={m}&day=&view=p1',headers=HEADERS),timeout=12).read().decode('utf8','ignore')
             if '浪江' not in h:return
             out=[]
             for tr in re.findall('<tr.*?</tr>',h,re.S):

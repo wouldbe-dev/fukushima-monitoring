@@ -45,25 +45,31 @@ TARGETS = [
 ]
 
 
-def classify_section(slug: str, sec_name: str) -> str | None:
-    """年度ごとに変化する東電CSVページ見出し（2020〜2022年度の場所別見出し等）から対象カテゴリを判定する。"""
+def classify_section(slug: str, sec_name: str, plan_name: str = "") -> str | None:
+    """年度ごとに変化する東電CSVページ見出し・分析計画名称から対象カテゴリを判定する。"""
     s = nfkc(sec_name)
-    if not s or any(ng in s for ng in ("魚介", "ダスト", "浮遊じん", "焼却", "浄化槽", "絶縁油", "瓦礫", "陸土")):
+    p = nfkc(plan_name)
+    text = f"{s} {p}".strip()
+    if not text or any(ng in text for ng in (
+        "魚介", "ダスト", "浮遊じん", "焼却", "浄化槽", "絶縁油",
+        "瓦礫", "がれき", "陸土", "松葉", "ほんだわら", "海藻",
+        "保温材", "砂礫", "生コン", "コンクリート", "被覆工事", "浄化材",
+    )):
         return None
     if slug == "off-site":
-        if "海底土" in s:
+        if "海底土" in text or "海底沈積物" in text:
             return "seabed"
-        if any(k in s for k in ("海水", "港湾", "放水口", "サブドレン")):
+        if any(k in text for k in ("海水", "港湾", "放水口", "サブドレン")):
             return "seawater"
         return None
     if slug == "general":
-        if "海底土" in s:
+        if "海底土" in text or "海底沈積物" in text:
             return "seabed"
-        if s == "海水" or any(k in s for k in ("港湾", "取水口", "防波堤", "海水モニタリング", "海水サンプリング", "放水路")):
+        if s == "海水" or any(k in text for k in ("海水", "港湾", "取水口", "防波堤", "放水路")):
             return "seawater"
         return None
     if slug == "unit1_4":
-        if "地下水観測孔" in s or "護岸地下水" in s:
+        if "地下水観測孔" in text or "護岸地下水" in text:
             return "well"
         return None
     return None
@@ -136,8 +142,8 @@ def fetch_url_cached(session: requests.Session, url: str, dest: Path, force: boo
                 continue
             dest.write_bytes(r.content)
             return r.content
-        except requests.RequestException:
-            if attempt == 3:
+        except requests.RequestException as exc:
+            if attempt == 3 or "getaddrinfo" in str(exc) or "NameResolutionError" in str(exc):
                 return dest.read_bytes() if dest.exists() else None
             time.sleep(2.0 * (attempt + 1))
     return None
@@ -161,22 +167,26 @@ def discover_csv_urls(offline: bool = False, start_year: int = 2015) -> list[tup
             raw = fetch_url_cached(s, url, SEASIDE_HTML / fname, force=not past, offline=offline)
             if not raw:
                 continue
-            soup = BeautifulSoup(raw, "lxml")
-            for a in soup.find_all("a", href=True):
-                h = a["href"]
-                if not h.endswith(".csv"):
+            txt_html = raw.decode("utf-8", errors="ignore")
+            cur_sec = ""
+            for m_blk in re.finditer(r"<(h[234])\b[^>]*>(.*?)</\1>|<table\b.*?</table>", txt_html, flags=re.S | re.I):
+                if m_blk.group(1):
+                    cur_sec = nfkc(re.sub(r"<[^>]+>", " ", m_blk.group(2)))
                     continue
-                prev = a.find_previous(["h2", "h3", "h4"])
-                sec_name = nfkc(prev.get_text(" ", strip=True)) if prev else ""
-                cat = classify_section(slug, sec_name)
+                tbl_html = m_blk.group(0)
+                if ".csv" not in tbl_html:
+                    continue
+                m_plan = re.search(r"分析計画名称\s*</t[hd]>\s*<t[hd][^>]*>(.*?)</t[hd]>", tbl_html, flags=re.S | re.I)
+                plan_name = nfkc(re.sub(r"<[^>]+>", " ", m_plan.group(1))) if m_plan else ""
+                cat = classify_section(slug, cur_sec, plan_name)
                 if not cat:
                     continue
-                abs_u = urljoin(url, h)
-                # 既に登録済みなら past=False（最新優先）を残す
-                if abs_u not in found:
-                    found[abs_u] = (cat, past)
-                elif not past:
-                    found[abs_u] = (cat, False)
+                for h in re.findall(r'href="([^"]+\.csv)"', tbl_html):
+                    abs_u = urljoin(url, h)
+                    if abs_u not in found:
+                        found[abs_u] = (cat, past)
+                    elif not past:
+                        found[abs_u] = (cat, False)
 
     return [(u, cat, past) for u, (cat, past) in sorted(found.items())]
 
@@ -267,10 +277,21 @@ def normalize_station(cat: str, raw_name: str) -> tuple[str, str, str] | None:
     if code == "T-14":
         code = "T-S2"  # 小高区沖合3km(T-14)は2021年以降のT-S2と同一地点のため統合
     if not code:
-        if "5,6号機放水口北側" in n or "5・6号機放水口北側" in n or "5,6放水口北側" in n:
+        if "2F" in n or "福島第二" in n:
+            if "北放水口" in n:
+                code = "T-3"
+            elif "岩沢海岸" in n and "沖合" not in n:
+                code = "T-4"
+            elif "沖合15km" in n:
+                code = "T-6"
+            else:
+                return None
+        elif "5,6号機放水口北側" in n or "5・6号機放水口北側" in n or "5,6放水口北側" in n or "1F北放水口" in n or re.search(r"(?:--|発電所構外)北放水口", n):
             code = "T-1"
-        elif "南放水口付近" in n or "南放水口" in n:
+        elif "南放水口付近" in n or "1F南放水口" in n or re.search(r"(?:--|発電所構外)南放水口", n):
             code = "T-2"
+        elif "岩沢海岸" in n and "沖合" not in n:
+            code = "T-4"
 
     coastal_labels = {
         "T-1": ("5・6号機放水口北側 (T-1)", "port"),
@@ -357,16 +378,26 @@ def parse_all_csvs(files: list[tuple[Path, str]]) -> dict:
             plan_name = nfkc(r[i_plan]) if (i_plan is not None and i_plan < len(r)) else ""
             raw_name = nfkc(r[i_name])
             row_cat = cat
-            if cat in ("seawater", "well"):
+            if any(ng in (plan_name + raw_name) for ng in (
+                "生コン", "コンクリート", "被覆工事", "浄化材", "土嚢",
+                "魚介", "海藻", "ほんだわら", "わかめ", "ダスト", "空気中", "松葉", "陸土",
+            )):
+                continue
+            units = {nfkc(r[u]) for u in unit_cols if u < len(r) and r[u].strip()}
+            if cat == "seabed":
+                # 見出しが海底土でも、実体が液体・Bq/Lの海水分析（例: 2023年3km以内トリチウム迅速測定）は海水へ正しく振り分ける
+                if (state and ("液" in state or "水" in state)) or (units and any("Bq/L" in u or "Bq/l" in u for u in units) and not any("Bq/kg" in u or "Bq/Kg" in u for u in units)):
+                    row_cat = "seawater_btm" if ("底層" in raw_name or "下層" in raw_name) else "seawater"
+                else:
+                    if units and not any("Bq/kg" in u or "Bq/Kg" in u for u in units):
+                        continue
+            elif cat in ("seawater", "well"):
                 if state and ("液" not in state and "水" not in state):
-                    if cat == "seawater" and ("海底土" in plan_name or "海底土" in raw_name or "底土" in raw_name):
+                    if cat == "seawater" and ("海底土" in plan_name or "海底土" in raw_name or "海底沈積物" in plan_name or "海底沈積物" in raw_name or "底土" in raw_name):
                         row_cat = "seabed"
                     else:
                         continue
                 if row_cat == "seawater":
-                    if any(ng in (plan_name + raw_name) for ng in ("魚介", "海藻", "ほんだわら", "わかめ", "ダスト", "空気中")):
-                        continue
-                    units = {nfkc(r[u]) for u in unit_cols if u < len(r) and r[u].strip()}
                     if units and not any("Bq/L" in u or "Bq/l" in u for u in units):
                         continue
                     # 底層・下層海水は表層海水と分離して seawater_btm として保持
@@ -616,7 +647,7 @@ def main():
     if not hist_2tb_p.exists():
         hist_2tb_p = TOOL_DIR / "data" / "parsed_2tb_history.json"
     hist_2tb_sig = hist_2tb_p.stat().st_size if hist_2tb_p.exists() else 0
-    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v4"
+    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v5"
     if OUT_JSON.exists():
         try:
             old_meta = json.loads(OUT_JSON.read_text(encoding="utf-8"))

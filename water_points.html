@@ -7,7 +7,7 @@
 <div class="row" id="modes"><button>濃度・水質</button><button>水位 T.P.</button><button>旧水位 O.P.</button></div>
 <div class="row" id="sets"></div>
 <div id="picked" hidden style="padding:9px;background:#193e50;border-radius:8px"></div><main><aside><div class="row"><b>比較地点（最大6系列）</b><button class="space" id="clear">解除</button></div><input type="search" placeholder="地点名・番号を検索" aria-label="地点名" id="search"><select id="group" aria-label="分類"></select><div id="list"></div></aside>
-<section><div class="row"><select id="metric" aria-label="測定項目"></select><button id="log">対数</button><button id="all">全期間</button><button id="fall">2026年秋</button></div>
+<section><div class="row"><select id="metric" aria-label="測定項目"></select><button id="log">対数</button><button id="all">全期間</button><button id="y3">直近3年</button><button id="y1">直近1年</button><button id="fall">2026年秋</button></div>
 <div class="row"><input type="date" id="start" aria-label="開始日">〜<input type="date" id="end" aria-label="終了日"></div>
 <div class="row" id="legend"></div><p id="note"></p><div id="plot"></div><div id="aligned"></div><p id="hint"></p>
 <div class="row"><h2 id="count"></h2><button class="space" id="prev">前へ</button><span id="page"></span><button id="next">次へ</button></div>
@@ -47,7 +47,7 @@ function list(){
  const el=document.createElement('label'),check=document.createElement('input'),a=D[n];check.type='checkbox';check.checked=pick.includes(n);
  check.onchange=()=>{if(check.checked&&pick.length>=6){check.checked=false;$('note').textContent='6系列までです。上の凡例から1系列を解除してください。';return}
  pick=check.checked?[...pick,n]:pick.filter(x=>x!==n);draw()};
- el.append(check,' '+n);let sub=document.createElement('small');sub.textContent=a[0][0]+' 〜 '+a.at(-1)[0];el.append(sub);$('list').append(el)
+ el.append(check,' '+n);let sub=document.createElement('small');sub.textContent=a[0][0]+' 〜 '+a.at(-1)[0]+'（'+a.length.toLocaleString()+'件）';el.append(sub);$('list').append(el)
  }}
 function table(){
  const pages=Math.max(1,Math.ceil(records.length/60));$('page').textContent=(page+1)+' / '+pages;$('prev').disabled=!page;$('next').disabled=page+1>=pages;
@@ -92,7 +92,10 @@ function draw(){
 $('stats').textContent=keys.length+'系列 ｜ 濃度と水位は別表示';
 [...$('modes').children].forEach((b,i)=>b.onclick=()=>change(i));
 $('search').oninput=$('group').onchange=list;$('metric').onchange=$('start').onchange=$('end').onchange=draw;
-$('log').onclick=()=>{log=!log;draw()};$('clear').onclick=()=>{pick=[];list();draw()};$('all').onclick=()=>{$('start').value=$('end').value='';draw()};$('fall').onclick=()=>{$('start').value='2026-09-01';$('end').value='2026-11-30';draw()};
+$('log').onclick=()=>{log=!log;draw()};$('clear').onclick=()=>{pick=[];list();draw()};$('all').onclick=()=>{$('start').value=$('end').value='';draw()};
+const shiftYr=yrs=>{const latest=keys.reduce((mx,k)=>{const d=D[k]?.at(-1)?.[0]||'';return d>mx?d:mx},'')||new Date().toISOString().slice(0,10);const dt=new Date(Date.parse(latest));dt.setFullYear(dt.getFullYear()-yrs);$('start').value=dt.toISOString().slice(0,10);$('end').value='';draw()};
+$('y3').onclick=()=>shiftYr(3);$('y1').onclick=()=>shiftYr(1);
+$('fall').onclick=()=>{$('start').value='2026-09-01';$('end').value='2026-11-30';draw()};
 $('prev').onclick=()=>{page--;table()};$('next').onclick=()=>{page++;table()};
 $('save').onclick=()=>{const csv=[['日付','地点','項目と単位','値','出典'],...records.map(([d,j,v,u])=>[d,pick[j],$('unit').textContent,v,urls[u]])].map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='water-points.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 function showSite(site){
