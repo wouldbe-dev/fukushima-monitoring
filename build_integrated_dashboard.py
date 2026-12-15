@@ -3281,7 +3281,7 @@ function renderLeakageTab() {
     <div class="leak-eq-box c-drain">
       <div class="leak-eq-title">② 構内排水路（港湾内流入計）</div>
       <div class="leak-eq-val">${leakFmtRange(drMin, drMax)} <span style="font-size:0.78rem;font-weight:600;color:#475569">Bq/月</span></div>
-      <div class="leak-eq-sub">確定流量×濃度（K・A・物揚場・C/BC・D）<br>${kShare !== null ? `うち最大源 <b>K排水路が約 ${kShare}%</b>` : "港湾内流入4系統の合算"}</div>
+      <div class="leak-eq-sub">確定流量×濃度（K・A・物揚場・C/BC・D）<br>${kShare !== null ? `うち最大源 <b>K排水路が約 ${kShare}%</b>` : "港湾内流入5系統の合算"}</div>
     </div>
     ${nuc === "H-3" ? `
     <div class="leak-eq-op">＋</div>
@@ -3639,7 +3639,7 @@ function renderLeakageTab() {
   const tRows = [
     {path: "建屋からの追加的放出量（1〜4号機）", dest: "大気", span: scopeObj.label,
       cs: airCs !== null ? `${leakFmtOku(airCs, 3)} Bq` : "-", h3: "-", beta: "-", note: "東電月次評価値（Bq/時×月実時間）"},
-    {path: "構内排水路（港湾内流入計：K・A・物揚場・BC）", dest: "専用港内", span: scopeObj.label,
+    {path: "構内排水路（港湾内流入計：K・A・物揚場・C/BC・D）", dest: "専用港内", span: scopeObj.label,
       cs: drIn("Cs-137"), h3: drIn("H-3"), beta: drIn("全β"), note: "確定流量(m³/秒)×分析濃度の日次積算"},
     {path: "サブドレン・地下水ドレン浄化水", dest: "専用港内", span: scopeObj.label,
       cs: "運用目標未満(ND主体)", h3: subH !== null ? `${leakFmtOku(subH)} Bq` : "-", beta: "運用目標未満(ND主体)", note: "東電 排水実績（H-3は港湾内主要既知源）"},

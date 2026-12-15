@@ -22,3 +22,9 @@ body:is([data-page=shore],[data-page=water]) :is(td,th){border-color:#2b5060}
 #basis a,.ref-basis a{color:#92ecdc}
 #basis button{background:#086b64}
 @media(max-width:780px){body[data-page=dashboard] .head-top h1{font-size:15px}body[data-page=dashboard] .head-meta{white-space:normal}}
+#standaloneTopBar{display:flex;align-items:center;gap:12px;height:32px;padding:0 18px;background:#09222c;border-bottom:1px solid #2b5060;font-size:13px;line-height:1.4}
+#standaloneTopBar[hidden]{display:none}
+#standaloneTopBar a{color:#92ecdc;font-weight:700;text-decoration:none}
+#standaloneTopBar a:hover{text-decoration:underline}
+body:is([data-page=shore],[data-page=water]) #standaloneTopBar{border-radius:8px;border:1px solid #2b5060;margin-bottom:12px}
+body[data-page=viewer]:has(#standaloneTopBar:not([hidden]))>main{height:calc(100dvh - 97px)}
