@@ -1,30 +1,90 @@
 /* Common palette, type and controls. Charts retain their own data encodings. */
-:root{--ink:#123542;--teal:#086b64;--deep:#102d39;--sea:#54d5c0;--bg:#f1f5f6;--text:#193743;--accent:#086b64;--accent-soft:#e1f2ee;--border:#cddfe3;--radius:10px;--mint:#70dfcb}
+:root{--ink:#123542;--teal:#086b64;--deep:#102d39;--sea:#54d5c0;--bg:#f4f7f7;--text:#133742;--accent:#086b64;--accent-soft:#e1f2ee;--border:#d2e0e0;--radius:10px;--mint:#086b64}
 body,button,input,select,textarea{font-family:"Yu Gothic UI",Meiryo,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button,select,input:not([type=range]):not([type=checkbox]):not([type=radio]),.btn{border-radius:7px;accent-color:var(--teal)}
 button,select{min-height:32px}
 :focus-visible{outline:3px solid #e89b33;outline-offset:2px}
 h1,h2,h3{letter-spacing:.025em}
-body[data-page=dashboard] header,body[data-page=viewer]>header{background:var(--deep);color:white}
-body[data-page=dashboard] .head-top{flex-wrap:wrap;gap:8px}
-body[data-page=dashboard] .head-top h1{font-size:18px;line-height:1.5}
-body[data-page=dashboard] .tab-btn.active{background:#d9f4ef;color:#124e49}
-body:is([data-page=shore],[data-page=water],[data-page=viewer]){background:#0b202b;color:#edf6fa;--line:#30505c;--dim:#b1cbd2;--mint:var(--sea)}
-body:is([data-page=shore],[data-page=water]) :is(section,details,aside,.cards div){background:#102d39;border-color:#325461;border-radius:10px}
+
+/* Unified Site-wide Top Navigation Bar */
+#siteNavBar{background:#ffffff;border-bottom:1px solid #d2e0e0;color:#123b45;position:sticky;top:0;z-index:100}
+#siteNavBar[hidden]{display:none}
+#siteNavBar .snav-inner{max-width:1420px;margin:auto;padding:0 clamp(14px,3vw,28px);min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#siteNavBar .snav-brand{font-weight:750;font-size:15px;color:#103943;text-decoration:none;letter-spacing:.02em;white-space:nowrap}
+#siteNavBar .snav-brand:hover{color:#086b64}
+#siteNavBar .snav-links{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#siteNavBar .snav-links a{color:#21505c;text-decoration:none;font-size:13px;font-weight:600;padding:6px 11px;border-radius:7px;white-space:nowrap;transition:background .15s,color .15s}
+#siteNavBar .snav-links a:hover{background:#eaf5f3;color:#086b64}
+#siteNavBar .snav-links a.active{background:#086b64;color:#ffffff}
+
+/* Dashboard light-teal alignment & iframe de-duplication */
+body[data-page=dashboard]{background:#f4f7f7;color:#133742}
+body[data-page=dashboard] header{background:#ffffff;color:#123542;border-bottom:1px solid #d2e0e0;box-shadow:none}
+body[data-page=dashboard] .head-top{flex-wrap:wrap;gap:8px;padding:12px 24px 6px}
+body[data-page=dashboard] .head-top h1{font-size:18px;line-height:1.4;color:#103943}
+body[data-page=dashboard] .head-meta{color:#4b6770}
+body[data-page=dashboard] .tabs{background:#f7fafa;border-top:1px solid #e2ecec;padding:6px 24px;gap:6px}
+body[data-page=dashboard] .tab-btn{color:#274c57;background:transparent;border:1px solid transparent;border-radius:8px;padding:7px 13px;font-weight:600}
+body[data-page=dashboard] .tab-btn:hover{background:#e7f3f0;color:#086b64}
+body[data-page=dashboard] .tab-btn.active{background:#086b64;color:#ffffff;border-color:#086b64}
+body[data-page=dashboard].in-frame .head-top{display:none}
+body[data-page=dashboard].in-frame .tabs{border-top:0;padding-top:8px}
+
+/* Analytical pages (shore & water): unified Light Theme */
+body:is([data-page=shore],[data-page=water]){background:#f4f7f7;color:#133742;--line:#d2e0e0;--dim:#4b6770;--mint:#086b64}
+body:is([data-page=shore],[data-page=water]) #siteNavBar{margin:-20px -20px 16px;border-radius:0}
+body[data-page=water] #siteNavBar{margin:-18px -18px 14px}
+body:is([data-page=shore],[data-page=water]) :is(section,details,aside,.cards div){background:#ffffff;border-color:#d2e0e0;border-radius:10px;color:#133742}
+body:is([data-page=shore],[data-page=water]) h1{font-size:21px;color:#103943}
+body:is([data-page=shore],[data-page=water]) :is(h2,summary){color:#086b64}
+body:is([data-page=shore],[data-page=water]) a{color:#07695f}
+body:is([data-page=shore],[data-page=water]) :is(small,.note,p){color:#3c5761}
+body:is([data-page=shore],[data-page=water]) :is(button,select,input[type=search],input[type=date],input[type=number]){background:#ffffff;border:1px solid #bfd3d6;color:#133742}
+body:is([data-page=shore],[data-page=water]) button:is(.on,:hover){background:#086b64;color:#ffffff;border-color:#086b64}
+body:is([data-page=shore],[data-page=water]) th{background:#edf4f4;color:#133742}
+body:is([data-page=shore],[data-page=water]) :is(td,th){border-color:#dce7e7}
+body:is([data-page=shore],[data-page=water]) tr:hover{background:#f0f7f6}
+body[data-page=shore] #warn{color:#b45309;font-weight:600}
+body[data-page=shore] #strip button{color:#ffffff;border-color:transparent}
+body[data-page=shore] #monthlyBalance tr:last-child{color:#086b64}
+body[data-page=shore] #plot,body[data-page=shore] #multiChart{background:#0f2937;border-radius:8px}
+body[data-page=shore] #many input[type=number]{background:#ffffff;color:#133742;border-color:#bfd3d6}
+body[data-page=shore] #many label input::placeholder{color:#7a939c}
+body[data-page=shore] #many #coverage{color:#b45309!important}
+/* Keep 3D exchange block (#wide) dark for canvas readability */
+body[data-page=shore] #wide{background:#0b202e;color:#e6f1f5;border-color:#264756}
+body[data-page=shore] #wide :is(summary,h3){color:#8ae6d8}
+body[data-page=shore] #wide :is(p,small,.note,label){color:#c0d8e0}
+body[data-page=shore] #wide a{color:#8ae6d8}
+body[data-page=shore] #wide :is(aside,.cards div,details){background:#102d3e;border-color:#2c5263;color:#e6f1f5}
+body[data-page=shore] #wide :is(button,select){background:#193f4c;border-color:#466d79;color:#edf7f7}
+body[data-page=shore] #wide button:hover{background:#12685f;color:#fff}
+body[data-page=shore] #wide th{background:#163c49;color:#a6d8db;border-color:#2b5060}
+body[data-page=shore] #wide td{border-color:#2b5060;color:#e6f1f5}
+body[data-page=shore] #wide tr:hover{background:#193642}
+
+#basis,.ref-basis{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:8px;border:1px solid #a7d7ce;margin:12px 0;background:#e8f5f2;color:#103a38;font-size:13px}
+#basis a,.ref-basis a{color:#065f58;font-weight:600}
+#basis button{background:#086b64;color:#ffffff;border-color:#086b64}
+
+/* 3D Viewer: intentionally dark for WebGL contrast */
+body[data-page=viewer]{background:#0b202b;color:#edf6fa;--line:#30505c;--dim:#b1cbd2;--mint:var(--sea)}
+body[data-page=viewer]>header{background:var(--deep);color:white}
 body[data-page=viewer] aside{background:#102d39}
-body:is([data-page=shore],[data-page=water]) h1{font-size:20px}
-body:is([data-page=shore],[data-page=water],[data-page=viewer]) h2{color:#94e2d6}
-body:is([data-page=shore],[data-page=water],[data-page=viewer]) :is(button,select,input[type=search]){background:#193f4c;border-color:#466d79;color:#edf7f7}
-body:is([data-page=shore],[data-page=water],[data-page=viewer]) button:is(.on,:hover){background:#12685f;color:#fff;border-color:#7bdacb}
-body:is([data-page=shore],[data-page=water]) th{background:#163c49;color:#a6d8db}
-body:is([data-page=shore],[data-page=water]) :is(td,th){border-color:#2b5060}
-#basis,.ref-basis{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:8px;border:1px solid #407174;margin:12px 0;background:#103e4b;color:white;font-size:13px}
-#basis a,.ref-basis a{color:#92ecdc}
-#basis button{background:#086b64}
-@media(max-width:780px){body[data-page=dashboard] .head-top h1{font-size:15px}body[data-page=dashboard] .head-meta{white-space:normal}}
-#standaloneTopBar{display:flex;align-items:center;gap:12px;height:32px;padding:0 18px;background:#09222c;border-bottom:1px solid #2b5060;font-size:13px;line-height:1.4}
-#standaloneTopBar[hidden]{display:none}
-#standaloneTopBar a{color:#92ecdc;font-weight:700;text-decoration:none}
-#standaloneTopBar a:hover{text-decoration:underline}
-body:is([data-page=shore],[data-page=water]) #standaloneTopBar{border-radius:8px;border:1px solid #2b5060;margin-bottom:12px}
-body[data-page=viewer]:has(#standaloneTopBar:not([hidden]))>main{height:calc(100dvh - 97px)}
+body[data-page=viewer] h2{color:#94e2d6}
+body[data-page=viewer] :is(button,select,input[type=search]){background:#193f4c;border-color:#466d79;color:#edf7f7}
+body[data-page=viewer] button:is(.on,:hover){background:#12685f;color:#fff;border-color:#7bdacb}
+body[data-page=viewer] #siteNavBar{background:#0c222e;border-bottom-color:#264756;color:#edf6fa}
+body[data-page=viewer] #siteNavBar .snav-brand{color:#edf6fa}
+body[data-page=viewer] #siteNavBar .snav-links a{color:#c2e2e8}
+body[data-page=viewer] #siteNavBar .snav-links a:hover{background:#173947;color:#ffffff}
+body[data-page=viewer] #siteNavBar .snav-links a.active{background:#0d7a6e;color:#ffffff}
+body[data-page=viewer]:has(#siteNavBar:not([hidden]))>main{height:calc(100dvh - 113px)}
+
+@media(max-width:780px){
+  body[data-page=dashboard] .head-top{padding:10px 14px 4px}
+  body[data-page=dashboard] .head-top h1{font-size:15px}
+  body[data-page=dashboard] .head-meta{white-space:normal}
+  body[data-page=dashboard] .tabs{padding:6px 12px}
+  body:is([data-page=shore],[data-page=water]) #siteNavBar{margin:-10px -10px 12px}
+}

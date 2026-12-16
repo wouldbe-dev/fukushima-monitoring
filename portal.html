@@ -43,8 +43,7 @@ body{background:#f5f8f8;color:#133742}
 .mast{background:white;color:#123b45;border-bottom:1px solid #d9e5e6}
 .brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:750;letter-spacing:.015em}
 .brand svg{width:34px;color:#00766f}
-.utility a{color:#215763;text-decoration:none;font-weight:600}
-.utility a:hover,.brand:hover{text-decoration:underline}
+.utility{gap:4px}.utility a{color:#21505c;text-decoration:none;font-size:13px;font-weight:600;padding:6px 11px;border-radius:7px;white-space:nowrap}.utility a:hover{background:#eaf5f3;color:#086b64;text-decoration:none}.utility a.active{background:#086b64;color:#ffffff}
 a:focus-visible,button:focus-visible{outline:3px solid #cf720b;outline-offset:3px}
 main:focus{outline:none}
 .homeview{padding-top:22px}
@@ -131,7 +130,7 @@ main:focus{outline:none}
 </style>
 </head>
 <body>
-<header class="mast"><div class="mast-inner"><a class="brand" href="#0" aria-label="福島第一モニタリング トップ"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="2"><path d="M8 22q4-3 10 0t10 0M8 27q4-3 10 0t10 0"/><path d="M10 17v-5m7 5V7m7 10v-7" stroke="#a0f5ce" stroke-width="3"/></g></svg>福島第一モニタリング</a><nav class="utility" aria-label="資料"><a href="#2">3D一覧</a><a href="#6">解析手法・出典</a><a href="#7">更新状況・CSV</a></nav></div></header>
+<header class="mast"><div class="mast-inner"><a class="brand" href="#0" aria-label="福島第一モニタリング トップ"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="2"><path d="M8 22q4-3 10 0t10 0M8 27q4-3 10 0t10 0"/><path d="M10 17v-5m7 5V7m7 10v-7" stroke="#a0f5ce" stroke-width="3"/></g></svg>福島第一モニタリング</a><nav class="utility" aria-label="サイト全体ナビ"><a href="#0" data-nav="portal">トップ</a><a href="Integrated-dashboard.html" data-nav="dashboard">ダッシュボード</a><a href="water.html" data-nav="water">水質・水位</a><a href="shore.html" data-nav="shore">港湾収支</a><a href="Fukushima-Coast-3D.html" data-nav="coast">3D構造</a><a href="#7" data-nav="csv">調査・CSV</a></nav></div></header>
 <main id="view" tabindex="-1"></main>
 
 <script>
@@ -141,8 +140,9 @@ const model='Fukushima-1F-3D.html',dash='Integrated-dashboard.html',wide='shore.
 const tools={
 map:[1,'海側の観測地図',dash+'#seaside_map','実測値','護岸から沿岸20kmまで。採水地点と濃度を確認。'],
 water:[1,'水質・水位の時系列','water.html','実測値','井戸・建屋ごとに検索。図から読み取った水位は概算。'],
-plant:[1,'建屋・排水・設備',dash+'#plant','実測値','廃炉・汚染水対策と排水の記録。'],
-fish:[1,'魚介類・海藻',dash+'#overview','実測値','港内外の比較と生物試料の核種分析。'],
+plant:[1,'汚染水・ALPS・廃棄物',dash+'#water_alps','実測値','汚染水貯蔵量・たまり水・ALPS 29核種・RO入口H-3・廃棄物。'],
+ops:[1,'設備・線量・トラブル',dash+'#plant_ops','実測値','PCV温度・MP空間線量・大気放出・排水路・作業員・NUCIA事案。'],
+fish:[1,'魚介類・海藻',dash+'#biota','実測値','港内外の比較と生物試料の核種分析（H-3・Sr-90・海藻含む）。'],
 k346:[3,'34(6)の集水域と先行降雨','Fukushima-Coast-3D.html#branch','調査','3・4号機側の集水候補と採水日別の濃度を確認。'],
 returnH3:[4,'放出期間中の港内H-3','Fukushima-Coast-3D.html#sea','試算','港外・港湾口・港内の濃度差と交換率による感度を比較。'],
 budget3d:[3,'排水路と護岸の地下水収支','Fukushima-Coast-3D.html#budget','試算','5排水路の内数と護岸からの直接流入を区別。'],
@@ -232,15 +232,17 @@ function home(){
   '<path d="M3 21h18M5 17l4-5 4 3 6-8"/>'
  ];
  const primary=[
-  ['map','🗺️','海側サンプリングマップ＆推移','2013〜最新','護岸観測孔・港湾内・構内排水路・20km沿岸の全地点の最新値と長期推移を確認。'],
-  ['plant','🏭','廃炉・汚染水・ALPS放出・トラブル','2011〜最新','汚染水発生量・タンク貯蔵量・ALPS 29核種・RO入口H-3・NUCIA事案一覧。'],
-  ['base','🌊','港湾漏洩量推計＆月別収支','2013〜最新','ボロノイ法／CNIC法の比較と、排水路＋サブドレン・その他経路の逆算。'],
-  ['fish','🐟','魚介類・海藻類（港内外・H-3/Sr-90）','2012〜最新','港湾内・20km圏内のCs比較、海藻類、ALPS処理水放出前後のH-3・Sr-90。']
+  ['Integrated-dashboard.html#seaside_map','🗺️','海側マップ・水質推移','2013〜最新','護岸観測孔・港湾内・構内排水路・20km沿岸の全地点の最新値と長期推移を確認。'],
+  ['Integrated-dashboard.html#port_leakage','🌊','港湾収支・漏洩量推計','2013〜最新','ボロノイ法／CNIC法の比較と、排水路＋サブドレン・その他経路の逆算。'],
+  ['Integrated-dashboard.html#water_alps','💧','汚染水・ALPS・廃棄物','2011〜最新','タンク貯蔵量・週次たまり水・ALPS 29核種・RO入口H-3・放射性廃棄物。'],
+  ['Integrated-dashboard.html#plant_ops','⚙️','設備・線量・トラブル','2011〜最新','PCV温度・MP空間線量・大気放出・排水路7地点・作業員・NUCIA事案一覧。'],
+  ['Integrated-dashboard.html#biota','🐟','魚介類・海藻（5区分統合）','2012〜最新','港湾内・20km圏内のCs比較、海藻類、ALPS放出前後のH-3・Sr-90を1画面で切替。'],
+  ['water.html','📈','水質・水位 横断時系列検索','2013〜最新','護岸原表(2019〜)・サブドレン・建屋・水位など270超の系列を自由に重ね比較。']
  ];
  const tools3d=[
-  ['coast','1〜6号機・専用港 広域3D','建屋・放水設備・専用港の立体概念図と、34(6)・放出時H-3の空間比較。'],
-  ['three','1〜4号機 護岸・観測孔 3D','海側遮水壁・護岸観測孔の配置と地下水濃度の3D推定表示。'],
-  ['water','水質・水位 横断時系列検索','護岸原表(2019〜)・サブドレン・建屋・水位など250超の系列を自由に重ね比較。']
+  ['Fukushima-Coast-3D.html','1〜6号機・専用港 広域3D','建屋・放水設備・専用港の立体概念図と、34(6)・放出時H-3の空間比較。'],
+  ['Fukushima-1F-3D.html','1〜4号機 護岸・観測孔 3D','海側遮水壁・護岸観測孔の配置と地下水濃度の3D推定表示。'],
+  ['shore.html','月別 港湾収支・感度解析','交換率・ND条件・外海戻り・海底被覆の仮定を変えて収支への影響を検証。']
  ];
  const sections=[
   [3,'護岸・地下水の個別調査',[
@@ -266,29 +268,29 @@ function home(){
    ['7','更新状況・全CSVダウンロード'],
    ['2','3D画面の全体一覧'],
    ['map3d','観測地図の濃度柱3D（保存版）'],
-   ['Integrated-dashboard.html','統合ダッシュボードを全画面で開く',true]
+   ['Integrated-dashboard.html#sources','データソース一覧・取得状況',true]
   ]]
  ];
  const arrow='<span class="arrow" aria-hidden="true">→</span>';
  const okWarn=D.status.issues?`注意 ${D.status.issues}件`:'異常なし';
  v.innerHTML='<section class="overlook"><div class="hero-copy"><div class="eyebrow">福島第一原子力発電所</div>'+
  head('環境モニタリング 総合ポータル')+
- '<p>海側サンプリング・廃炉データ・港湾収支・3D地下構造を、目的別に整理して確認できます。</p>'+
- '<div class="launch"><a href="Integrated-dashboard.html">統合ダッシュボードを開く'+arrow+'</a><a href="#coast">3D 地下構造を見る'+arrow+'</a></div></div>'+
+ '<p>全画面共通の上部ナビから、海側マップ・汚染水・設備・魚介類・水質検索・3D構造へ直接移動できます。</p>'+
+ '<div class="launch"><a href="Integrated-dashboard.html">統合ダッシュボードを開く'+arrow+'</a><a href="Fukushima-Coast-3D.html">3D 地下構造を見る'+arrow+'</a></div></div>'+
  '<div class="sketch">'+overviewDrawing()+'</div></section>'+
  '<div class="kpi-strip">'+
-  '<a class="kpi-card" href="#map"><small>海側・地下 観測索引</small><strong>'+D.sites+' 地点＋250超系列</strong></a>'+
-  '<a class="kpi-card" href="#base"><small>港湾 月別収支</small><strong>'+D.first+' 〜 '+D.last+'</strong></a>'+
+  '<a class="kpi-card" href="Integrated-dashboard.html#seaside_map"><small>海側・地下 観測索引</small><strong>'+D.sites+' 地点＋271系列</strong></a>'+
+  '<a class="kpi-card" href="Integrated-dashboard.html#port_leakage"><small>港湾 月別収支</small><strong>'+D.first+' 〜 '+D.last+'</strong></a>'+
   '<a class="kpi-card" href="#7"><small>公開解析CSV・台帳</small><strong>'+D.files.length+' CSV ／ 仮説 '+D.reg.length+'件</strong></a>'+
   '<a class="kpi-card" href="#7"><small>水質原表 最終確認</small><strong>'+(D.status.checked||'—')+'（'+okWarn+'）</strong></a>'+
  '</div>'+
  notice(true)+
- '<div class="row"><h2>1. まず見る：主要モニタリング</h2><a href="Integrated-dashboard.html">全画面で統合ダッシュボードを開く →</a></div>'+
- '<p class="home-sub">最新の測定値・長期推移・廃炉進捗・港湾漏洩量・魚介類を、グラフと地図で確認できます。</p>'+
- '<div class="primary-grid">'+primary.map(([key,ico,label,span,desc])=>'<a class="primary-card" href="#'+key+'"><span class="p-ico" aria-hidden="true">'+ico+'</span><strong>'+label+' <span class="p-badge">'+span+'</span>'+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
- '<div class="row"><h2>2. 3D構造・横断時系列ツール</h2><a href="#2">3D画面の一覧 →</a></div>'+
- '<div class="shortcuts">'+tools3d.map(([key,label,desc],i)=>'<a class="shortcut" href="#'+key+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg><strong>'+label+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
- '<div class="row"><h2>3. 個別テーマ調査・詳細解析・資料</h2><a href="#7">全データ '+D.files.length+' 件 →</a></div>'+
+ '<div class="row"><h2>1. 主要モニタリング（6ビュー）</h2><a href="Integrated-dashboard.html">ダッシュボードを開く →</a></div>'+
+ '<p class="home-sub">目的別に整理した6画面から、最新値・長期推移・PNG/CSV出力を直接確認できます（二重枠なしで全画面表示）。</p>'+
+ '<div class="primary-grid">'+primary.map(([href,ico,label,span,desc])=>'<a class="primary-card" href="'+href+'"><span class="p-ico" aria-hidden="true">'+ico+'</span><strong>'+label+' <span class="p-badge">'+span+'</span>'+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
+ '<div class="row"><h2>2. 3D構造・月別収支の感度解析</h2><a href="#2">3D画面の一覧 →</a></div>'+
+ '<div class="shortcuts">'+tools3d.map(([href,label,desc],i)=>'<a class="shortcut" href="'+href+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg><strong>'+label+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
+ '<div class="row"><h2>3. 個別テーマ調査・仮説台帳・CSV</h2><a href="#7">全データ '+D.files.length+' 件 →</a></div>'+
  '<div class="directory">'+sections.map(([num,title,entries])=>'<section><h3><a class="topiclink" href="#'+num+'">'+title+arrow+'</a></h3>'+
  entries.map(([id,text,direct])=>'<a href="'+(direct?id:'#'+id)+'">'+text+'<span class="arrow" aria-hidden="true">›</span></a>').join('')+'</section>').join('')+'</div>'+
  '<p class="muted" style="margin-top:16px">3Dは公開資料から復元した概念図です。流向や供給源の試算には仮説を含み、実測値と区別して表示しています。</p>';
@@ -324,7 +326,7 @@ function themePage(g){
  v.innerHTML=head(groups[g]);
  switch(g){
  case 1:
-  v.insertAdjacentHTML('beforeend','<h2>地点と時系列</h2>'+cards(['map','water','map3d'])+'<h2>設備と生物試料</h2>'+cards(['plant','fish']));
+  v.insertAdjacentHTML('beforeend','<h2>地点と時系列</h2>'+cards(['map','water','map3d'])+'<h2>汚染水・設備・生物試料</h2>'+cards(['plant','ops','fish']));
   break;
  case 2:
   v.insertAdjacentHTML('beforeend',cards(['coast','three','k346','returnH3','budget3d','mono','quay','north56','core','flow','path','map3d','wide']));
@@ -375,6 +377,10 @@ function route(){
   if(['study','samples','core'].includes(id))parents.push('<a href="No1-6.html">No.1-6の長期上昇</a>');
   v.insertAdjacentHTML('afterbegin','<nav class="crumb" aria-label="上位の画面">'+parents.join('<span aria-hidden="true">›</span>')+'</nav>')
  }
+ document.querySelectorAll('.utility a[data-nav]').forEach(a=>{
+  const n=a.getAttribute('data-nav');
+  a.classList.toggle('active',(!g&&n==='portal')||(g>=5&&n==='csv'));
+ });
  document.title=(t?t[1]:id==='review'?'海水交換・収支の検証記録':groups[g])+' ｜ 福島第一モニタリング';
  if(route.rendered)v.focus({preventScroll:true});
  route.rendered=true;

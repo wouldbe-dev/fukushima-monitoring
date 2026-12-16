@@ -570,30 +570,71 @@ tr.trb-selected td { background: #eff6ff !important; }
 }
 .leak-details > summary::after { content: "▼ 詳しく見る"; font-size: 0.78rem; color: #1d4ed8; font-weight: 600; }
 .leak-details[open] > summary::after { content: "▲ 閉じる"; }
-.head-tools {
+.sec-band {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0e3b43;
+  border-left: 4px solid #086b64;
+  padding: 2px 0 2px 10px;
+  margin: 18px 0 10px;
+  letter-spacing: 0.02em;
+}
+.sec-band:first-of-type { margin-top: 6px; }
+.subtab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #d2e0e0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  align-items: center;
+}
+.subtab-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #cbdce0;
+  background: #f4f8f8;
+  color: #1f4b56;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.subtab-btn:hover { background: #e3f3ef; border-color: #086b64; color: #086b64; }
+.subtab-btn.active { background: #086b64; border-color: #086b64; color: #ffffff; }
+.detail-tools-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255,255,255,0.14);
+  background: #eef6f5;
+  border: 1px solid #c4deda;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 14px;
 }
-.head-tools-lbl {
-  font-size: 0.74rem;
-  color: #93c5fd;
+.detail-tools-bar .dt-lbl {
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  margin-right: 2px;
+  color: #0d4b4a;
+  margin-right: 4px;
 }
-.head-tools a, .head-tools button {
-  font-size: 0.78rem !important;
-  padding: 5px 10px !important;
+.detail-tools-bar a, .detail-tools-bar button {
+  font-size: 0.8rem !important;
+  padding: 6px 11px !important;
   border-radius: 6px !important;
   line-height: 1.3;
   white-space: nowrap;
   text-decoration: none;
-  border: 1px solid rgba(255,255,255,0.22) !important;
+  border: 1px solid #9cc7c1 !important;
+  color: #0f3f45;
+  background: #ffffff;
+}
+.detail-tools-bar a:hover, .detail-tools-bar button:hover {
+  background: #086b64 !important;
+  color: #ffffff !important;
+  border-color: #086b64 !important;
 }
 .st-span-bar {
   display: flex;
@@ -628,20 +669,13 @@ tr.trb-selected td { background: #eff6ff !important; }
     <h1>福島第一原子力発電所 統合モニタリング ダッシュボード</h1>
     <div class="head-meta" id="headMeta"></div>
   </div>
-  <div class="head-tools">
-    <span class="head-tools-lbl">関連ビュー</span>
-    <a id="waterExplorer" style="background:#156763;color:white;border-radius:6px;padding:7px 12px;white-space:nowrap;text-decoration:none" href="./water.html" target="_blank" rel="noopener">水質・水位の比較 ↗</a>
-  </div>
-  <nav class="tabs">
-    <button class="tab-btn active" data-tab="seaside_map">🗺️ 海側サンプリングマップ</button>
-    <button class="tab-btn" data-tab="port_leakage">🌊 港湾漏洩量推計</button>
-    <button class="tab-btn" data-tab="plant">🏭 廃炉・汚染水・排水・設備</button>
-    <button class="tab-btn" data-tab="overview">📊 魚介類 総合比較</button>
-    <button class="tab-btn" data-tab="port_in">🐟 港湾内 魚介類</button>
-    <button class="tab-btn" data-tab="port_out">🌊 港湾外 20km圏内</button>
-    <button class="tab-btn" data-tab="seaweed">🌿 海藻類</button>
-    <button class="tab-btn" data-tab="h3_sr">🔬 魚介類 H-3 / Sr-90</button>
-    <button class="tab-btn" data-tab="sources">📋 データソース・取得状況</button>
+  <nav class="tabs" aria-label="ダッシュボード区分">
+    <button class="tab-btn active" data-tab="seaside_map">海側マップ・水質</button>
+    <button class="tab-btn" data-tab="port_leakage">港湾収支・漏洩推計</button>
+    <button class="tab-btn" data-tab="water_alps">汚染水・ALPS・廃棄物</button>
+    <button class="tab-btn" data-tab="plant_ops">設備・線量・トラブル</button>
+    <button class="tab-btn" data-tab="biota">魚介類・海藻</button>
+    <button class="tab-btn" data-tab="sources">出典・更新状況</button>
   </nav>
 </header>
 
@@ -913,12 +947,17 @@ tr.trb-selected td { background: #eff6ff !important; }
         </div>
       </div>
     </details>
+    <div class="detail-tools-bar">
+      <span class="dt-lbl">詳細解析・関連ツール</span>
+      <a id="waterExplorer" href="./water.html" target="_blank" rel="noopener">水質・水位の時系列 ↗</a>
+    </div>
   </section>
 
-  <!-- TAB 1: PLANT / ACCIDENT DATA (福一事故各種データ集) -->
-  <section id="tab-plant" class="panel">
-    <div class="kpi-grid" id="plantKpis"></div>
+  <!-- TAB 2: WATER / ALPS / WASTE (汚染水・ALPS処理水・廃棄物・地下水対策) -->
+  <section id="tab-water_alps" class="panel">
+    <div class="kpi-grid" id="waterAlpsKpis"></div>
 
+    <div class="sec-band">汚染水・滞留水・地下水対策・廃棄物</div>
     <div class="split-2">
       <div class="card">
         <div class="card-head">
@@ -940,62 +979,22 @@ tr.trb-selected td { background: #eff6ff !important; }
 
       <div class="card">
         <div class="card-head">
-          <h2>ALPS処理水 海洋放出実績（回次別）</h2>
+          <h2>地下水対策：排水量・建屋流入量・浪江降水量</h2>
           <div class="ctrl-group">
-            <select id="plDisMetric">
-              <option value="tritium">トリチウム総量（兆Bq）</option>
-              <option value="max3km">3km以内最大濃度（Bq/L）</option>
-              <option value="vol">放出量（m³）</option>
+            <select id="plGwMode">
+              <option value="gwd">建屋への地下水流入①・ドレン移送②・合計③ (m³/日)</option>
+              <option value="vol">月別排水量：サブドレン vs 地下水バイパス (m³/月)</option>
+              <option value="h3">月別H-3排出量：サブドレン vs バイパス (GBq/月)</option>
+              <option value="rain">月別 浪江降水量 (mm/月) — 降雨影響確認用</option>
             </select>
-            <button class="btn" onclick="saveCanvasPng('plDisChart','alps_discharge.png')">PNG保存</button>
-            <button class="btn primary" id="plDisCsvBtn">CSV</button>
+            <button class="btn" onclick="saveCanvasPng('plGwChart','groundwater_ops.png')">PNG保存</button>
+            <button class="btn primary" id="plGwCsvBtn">CSV</button>
           </div>
         </div>
-        <div class="chart-wrap"><canvas id="plDisChart" class="chart-cv"></canvas></div>
-        <div class="legend" id="plDisLegend"></div>
-        <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html" target="_blank" rel="noopener">東京電力 処理水ポータル「ALPS処理水 放出実績」</a></p>
+        <div class="chart-wrap"><canvas id="plGwChart" class="chart-cv"></canvas></div>
+        <div class="legend" id="plGwLegend"></div>
+        <p class="src-line" id="plGwSrc"></p>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <h2>ALPS処理水 海洋放出 トリチウム以外の放射性物質（回次別・累計）</h2>
-        <div class="ctrl-group">
-          <select id="plAlpsNucSel">
-            <option value="C-14">C-14（炭素14）</option>
-            <option value="Tc-99">Tc-99（テクネチウム99）</option>
-            <option value="I-129">I-129（ヨウ素129）</option>
-            <option value="Sr-90">Sr-90（ストロンチウム90）</option>
-            <option value="Y-90">Y-90（イットリウム90）</option>
-            <option value="Co-60">Co-60（コバルト60）</option>
-            <option value="Cs-137">Cs-137（セシウム137）</option>
-            <option value="Sb-125">Sb-125（アンチモン125）</option>
-            <option value="Te-125m">Te-125m（テルル125m）</option>
-            <option value="ratio_sum">告示濃度比総和（規制基準 &lt; 1）</option>
-          </select>
-          <select id="plAlpsNucMetric">
-            <option value="bq">回次別 放出量（万Bq）</option>
-            <option value="cum">累計放出量 推移（億Bq）</option>
-            <option value="bql">排水前 濃度（Bq/L）</option>
-          </select>
-          <button class="btn" onclick="saveCanvasPng('plAlpsNucChart','alps_non_tritium_nuclides.png')">PNG保存</button>
-          <button class="btn primary" id="plAlpsNucCsvBtn">回次別CSV</button>
-          <button class="btn" id="plAlpsNucTotCsvBtn">累計表CSV</button>
-        </div>
-      </div>
-      <div class="split-2">
-        <div>
-          <div class="ext-kpi-row" id="plAlpsNucKpis"></div>
-          <div class="chart-wrap" style="height:310px"><canvas id="plAlpsNucChart" class="chart-cv"></canvas></div>
-          <div class="legend" id="plAlpsNucLegend"></div>
-          <p class="note-line" id="plAlpsNucNote"></p>
-        </div>
-        <div>
-          <div style="font-size:0.84rem;font-weight:700;color:var(--primary);margin-bottom:6px">検出核種別 累計放出量一覧（行クリックで左グラフを切替）</div>
-          <div class="tbl-wrap" style="max-height:390px"><table id="plAlpsNucTable"></table></div>
-        </div>
-      </div>
-      <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html" target="_blank" rel="noopener">東京電力 処理水ポータル「ALPS処理水 放出実績」</a> ＆ 各回「測定・確認用タンク水の排水前分析結果（29核種）」PDF（放出量 m³ × 排水前分析値 Bq/L で算出）</p>
     </div>
 
     <div class="split-2">
@@ -1046,6 +1045,7 @@ tr.trb-selected td { background: #eff6ff !important; }
       </div>
     </div>
 
+    <div class="sec-band">ALPS処理水・海洋放出・RO装置入口トリチウム</div>
     <div class="split-2">
       <div class="card">
         <div class="card-head">
@@ -1086,6 +1086,71 @@ tr.trb-selected td { background: #eff6ff !important; }
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-head">
+        <h2>ALPS処理水 海洋放出実績（回次別）</h2>
+        <div class="ctrl-group">
+          <select id="plDisMetric">
+            <option value="tritium">トリチウム総量（兆Bq）</option>
+            <option value="max3km">3km以内最大濃度（Bq/L）</option>
+            <option value="vol">放出量（m³）</option>
+          </select>
+          <button class="btn" onclick="saveCanvasPng('plDisChart','alps_discharge.png')">PNG保存</button>
+          <button class="btn primary" id="plDisCsvBtn">CSV</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="plDisChart" class="chart-cv"></canvas></div>
+      <div class="legend" id="plDisLegend"></div>
+      <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html" target="_blank" rel="noopener">東京電力 処理水ポータル「ALPS処理水 放出実績」</a></p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>ALPS処理水 海洋放出 トリチウム以外の放射性物質（回次別・累計）</h2>
+        <div class="ctrl-group">
+          <select id="plAlpsNucSel">
+            <option value="C-14">C-14（炭素14）</option>
+            <option value="Tc-99">Tc-99（テクネチウム99）</option>
+            <option value="I-129">I-129（ヨウ素129）</option>
+            <option value="Sr-90">Sr-90（ストロンチウム90）</option>
+            <option value="Y-90">Y-90（イットリウム90）</option>
+            <option value="Co-60">Co-60（コバルト60）</option>
+            <option value="Cs-137">Cs-137（セシウム137）</option>
+            <option value="Sb-125">Sb-125（アンチモン125）</option>
+            <option value="Te-125m">Te-125m（テルル125m）</option>
+            <option value="ratio_sum">告示濃度比総和（規制基準 &lt; 1）</option>
+          </select>
+          <select id="plAlpsNucMetric">
+            <option value="bq">回次別 放出量（万Bq）</option>
+            <option value="cum">累計放出量 推移（億Bq）</option>
+            <option value="bql">排水前 濃度（Bq/L）</option>
+          </select>
+          <button class="btn" onclick="saveCanvasPng('plAlpsNucChart','alps_non_tritium_nuclides.png')">PNG保存</button>
+          <button class="btn primary" id="plAlpsNucCsvBtn">回次別CSV</button>
+          <button class="btn" id="plAlpsNucTotCsvBtn">累計表CSV</button>
+        </div>
+      </div>
+      <div class="split-2">
+        <div>
+          <div class="ext-kpi-row" id="plAlpsNucKpis"></div>
+          <div class="chart-wrap" style="height:310px"><canvas id="plAlpsNucChart" class="chart-cv"></canvas></div>
+          <div class="legend" id="plAlpsNucLegend"></div>
+          <p class="note-line" id="plAlpsNucNote"></p>
+        </div>
+        <div>
+          <div style="font-size:0.84rem;font-weight:700;color:var(--primary);margin-bottom:6px">検出核種別 累計放出量一覧（行クリックで左グラフを切替）</div>
+          <div class="tbl-wrap" style="max-height:390px"><table id="plAlpsNucTable"></table></div>
+        </div>
+      </div>
+      <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/progress/watertreatment/performance_of_discharges/index-j.html" target="_blank" rel="noopener">東京電力 処理水ポータル「ALPS処理水 放出実績」</a> ＆ 各回「測定・確認用タンク水の排水前分析結果（29核種）」PDF（放出量 m³ × 排水前分析値 Bq/L で算出）</p>
+    </div>
+  </section>
+
+  <!-- TAB 3: PLANT OPS / DOSE / DRAINAGE / INCIDENTS (設備・線量・トラブル) -->
+  <section id="tab-plant_ops" class="panel">
+    <div class="kpi-grid" id="plantOpsKpis"></div>
+
+    <div class="sec-band">原子炉設備・敷地境界線量・大気放出・構内排水路</div>
     <div class="split-2">
       <div class="card">
         <div class="card-head">
@@ -1132,21 +1197,23 @@ tr.trb-selected td { background: #eff6ff !important; }
     <div class="split-2">
       <div class="card">
         <div class="card-head">
-          <h2>地下水対策：排水量・建屋流入量・浪江降水量</h2>
+          <h2>1〜4号機 原子炉建屋からの大気への放射性物質放出量（Bq/時）</h2>
           <div class="ctrl-group">
-            <select id="plGwMode">
-              <option value="gwd">建屋への地下水流入①・ドレン移送②・合計③ (m³/日)</option>
-              <option value="vol">月別排水量：サブドレン vs 地下水バイパス (m³/月)</option>
-              <option value="h3">月別H-3排出量：サブドレン vs バイパス (GBq/月)</option>
-              <option value="rain">月別 浪江降水量 (mm/月) — 降雨影響確認用</option>
+            <select id="plAirMode">
+              <option value="all">全号機（1〜4号）＋ 合計</option>
+              <option value="total">1〜4号機合計のみ</option>
+              <option value="units">1〜4号機 個別のみ</option>
             </select>
-            <button class="btn" onclick="saveCanvasPng('plGwChart','groundwater_ops.png')">PNG保存</button>
-            <button class="btn primary" id="plGwCsvBtn">CSV</button>
+            <button class="btn active-toggle" id="plAirScaleBtn" data-log="1">対数軸 (Log)</button>
+            <button class="btn" onclick="saveCanvasPng('plAirChart','air_release.png')">PNG保存</button>
+            <button class="btn primary" id="plAirCsvBtn">CSV</button>
           </div>
         </div>
-        <div class="chart-wrap"><canvas id="plGwChart" class="chart-cv"></canvas></div>
-        <div class="legend" id="plGwLegend"></div>
-        <p class="src-line" id="plGwSrc"></p>
+        <div class="ext-kpi-row" id="plAirKpis"></div>
+        <div class="chart-wrap" style="height:310px"><canvas id="plAirChart" class="chart-cv"></canvas></div>
+        <div class="legend" id="plAirLegend"></div>
+        <p class="note-line" id="plAirNote"></p>
+        <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">東京電力「福島第一原子力発電所 原子炉建屋からの追加的放出量の評価結果」月次公表資料</a></p>
       </div>
 
       <div class="card">
@@ -1181,33 +1248,13 @@ tr.trb-selected td { background: #eff6ff !important; }
             <button class="btn primary" id="plDrainCsvBtn">CSV</button>
           </div>
         </div>
-        <div class="chart-wrap"><canvas id="plDrainChart" class="chart-cv"></canvas></div>
+        <div class="chart-wrap" style="height:310px"><canvas id="plDrainChart" class="chart-cv"></canvas></div>
         <div class="legend" id="plDrainLegend"></div>
         <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/data/daily_analysis/drainage_channel/index-j.html" target="_blank" rel="noopener">東京電力「日々の放射性物質の分析結果（構内排水路）」CSV</a> ＋ 構内排水路分析結果PDF（2018〜2019年補完）</p>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head">
-        <h2>1〜4号機 原子炉建屋からの大気への放射性物質放出量（Bq/時）</h2>
-        <div class="ctrl-group">
-          <select id="plAirMode">
-            <option value="all">全号機（1〜4号）＋ 合計</option>
-            <option value="total">1〜4号機合計のみ</option>
-            <option value="units">1〜4号機 個別のみ</option>
-          </select>
-          <button class="btn active-toggle" id="plAirScaleBtn" data-log="1">対数軸 (Log)</button>
-          <button class="btn" onclick="saveCanvasPng('plAirChart','air_release.png')">PNG保存</button>
-          <button class="btn primary" id="plAirCsvBtn">CSV</button>
-        </div>
-      </div>
-      <div class="ext-kpi-row" id="plAirKpis"></div>
-      <div class="chart-wrap" style="height:340px"><canvas id="plAirChart" class="chart-cv"></canvas></div>
-      <div class="legend" id="plAirLegend"></div>
-      <p class="note-line" id="plAirNote"></p>
-      <p class="src-line">出典: <a href="https://www.tepco.co.jp/decommission/information/committee/roadmap_progress/index-j.html" target="_blank" rel="noopener">東京電力「福島第一原子力発電所 原子炉建屋からの追加的放出量の評価結果」月次公表資料</a></p>
-    </div>
-
+    <div class="sec-band">作業員・被ばく・不適合・トラブル事案（NUCIA・一斉メール）</div>
     <div class="card">
       <div class="card-head">
         <h2>平日1日あたり平均作業員数・年度別被ばく線量・不適合・NUCIA年次推移</h2>
@@ -1270,7 +1317,17 @@ tr.trb-selected td { background: #eff6ff !important; }
     </div>
   </section>
 
+  <!-- TAB 4: BIOTA (魚介類・海藻 5サブタブ統合) -->
+  <section id="tab-biota" class="panel">
+    <div class="subtab-bar" id="biotaSubTabs" role="tablist" aria-label="魚介類・海藻の区分">
+      <button class="subtab-btn active" data-sub="overview">総合比較（港内 vs 港外）</button>
+      <button class="subtab-btn" data-sub="port_in">港湾内 魚介類</button>
+      <button class="subtab-btn" data-sub="port_out">港湾外 20km圏内</button>
+      <button class="subtab-btn" data-sub="seaweed">海藻類</button>
+      <button class="subtab-btn" data-sub="h3_sr">H-3 / Sr-90 詳細</button>
+    </div>
 __FISH_SECTIONS__
+  </section>
 
   <!-- TAB 8: DATA SOURCES & ACQUISITION STATUS -->
   <section id="tab-sources" class="panel">
@@ -1865,22 +1922,19 @@ $("stCsvBtn").onclick = () => {
 // ====================================================================
 // PART B: PLANT / ACCIDENT DATA TAB (福一事故各種データ集)
 // ====================================================================
-function renderPlantTab() {
+function renderWaterAlpsTab() {
   const wLast = ACC.water?.length ? ACC.water[ACC.water.length - 1] : null;
   const disCnt = ACC.discharge?.length || 0;
   const disVol = (ACC.discharge || []).reduce((a,r) => a + (r[5] || 0), 0);
   const disTbq = (ACC.discharge || []).reduce((a,r) => a + (r[3] || 0), 0);
   const subCum = ACC.subdrain_m?.length ? ACC.subdrain_m[ACC.subdrain_m.length - 1][2] : null;
   const bypCum = ACC.bypass_m?.length ? ACC.bypass_m[ACC.bypass_m.length - 1][2] : null;
-  const wrkLast = ACC.workers?.length ? ACC.workers[ACC.workers.length - 1] : null;
-  const expLast = ACC.exposure?.length ? ACC.exposure[ACC.exposure.length - 1] : null;
 
-  $("plantKpis").innerHTML = `
+  $("waterAlpsKpis").innerHTML = `
     <div class="kpi out"><div class="kpi-label">ALPS等処理水 貯蔵量</div><div class="kpi-val">${wLast ? fmtInt(wLast[1]) : "-"} <span style="font-size:0.8rem">m³</span></div><div class="kpi-sub">${wLast ? wLast[0] : "-"}時点 ／ 総貯蔵量 ${wLast ? fmtInt(wLast[5]) : "-"} m³</div></div>
     <div class="kpi in"><div class="kpi-label">建屋滞留水 残量合計</div><div class="kpi-val">${wLast ? fmtInt(wLast[3]) : "-"} <span style="font-size:0.8rem">m³</span></div><div class="kpi-sub">1〜4号機・PMB・HTI 建屋合計</div></div>
     <div class="kpi h3"><div class="kpi-label">ALPS処理水 海洋放出累計</div><div class="kpi-val">${disCnt} <span style="font-size:0.8rem">回 / ${fmtNum(disTbq,1)} 兆Bq</span></div><div class="kpi-sub">累計放出量: ${fmtInt(disVol)} m³</div></div>
-    <div class="kpi sw"><div class="kpi-label">サブドレン / バイパス累計</div><div class="kpi-val">${subCum ? fmtInt(subCum/10000) : "-"} <span style="font-size:0.8rem">万m³</span></div><div class="kpi-sub">バイパス累計: ${bypCum ? fmtInt(bypCum/10000) : "-"} 万m³</div></div>
-    <div class="kpi sr"><div class="kpi-label">平均作業員数 / 平均線量</div><div class="kpi-val">${wrkLast ? fmtInt(wrkLast[1]) : "-"} <span style="font-size:0.8rem">人/日</span></div><div class="kpi-sub">${wrkLast?wrkLast[0]:"-"} ／ ${expLast?`${expLast[0]}年度 協力平均 ${expLast[4]}mSv`:""}</div></div>`;
+    <div class="kpi sw"><div class="kpi-label">サブドレン / バイパス累計</div><div class="kpi-val">${subCum ? fmtInt(subCum/10000) : "-"} <span style="font-size:0.8rem">万m³</span></div><div class="kpi-sub">バイパス累計: ${bypCum ? fmtInt(bypCum/10000) : "-"} 万m³</div></div>`;
 
   // 1. Water storage chart
   const wSeries = [
@@ -1891,19 +1945,41 @@ function renderPlantTab() {
   ];
   drawTimeScatter("plWaterChart", wSeries, {log:false});
 
-  renderPlantDischarge();
-  renderPlantAlpsNuclides();
+  renderPlantGw();
   renderPlantWaterDetail();
   renderPlantWaste();
   renderPlantRoH3();
   renderPlantAlpsRatio();
+  renderPlantDischarge();
+  renderPlantAlpsNuclides();
+}
+
+function renderPlantOpsTab() {
+  const airLast = ACC.air?.length ? ACC.air[ACC.air.length - 1] : null;
+  const wrkLast = ACC.workers?.length ? ACC.workers[ACC.workers.length - 1] : null;
+  const expLast = ACC.exposure?.length ? ACC.exposure[ACC.exposure.length - 1] : null;
+  const mpRows = PEXT.mp_dose?.dates || [];
+  const mpLastDate = mpRows.length ? mpRows[mpRows.length - 1] : "-";
+  const nucCnt = (NUCIA.records || []).length;
+  const mailCnt = (ACC.trouble || []).length;
+
+  $("plantOpsKpis").innerHTML = `
+    <div class="kpi out"><div class="kpi-label">建屋大気放出（1〜4号計）</div><div class="kpi-val">${airLast && airLast[5]!=null ? fmtInt(airLast[5]) : "-"} <span style="font-size:0.8rem">Bq/時</span></div><div class="kpi-sub">${airLast ? airLast[0] : "-"}時点（管理目標 1,000万 Bq/時）</div></div>
+    <div class="kpi sw"><div class="kpi-label">敷地境界 MP-1〜8 観測</div><div class="kpi-val">${mpRows.length} <span style="font-size:0.8rem">時点</span></div><div class="kpi-sub">最新代表日: ${mpLastDate}</div></div>
+    <div class="kpi sr"><div class="kpi-label">平日平均作業員数 / 線量</div><div class="kpi-val">${wrkLast ? fmtInt(wrkLast[1]) : "-"} <span style="font-size:0.8rem">人/日</span></div><div class="kpi-sub">${wrkLast?wrkLast[0]:"-"} ／ ${expLast?`${expLast[0]}年度 協力平均 ${expLast[4]}mSv`:""}</div></div>
+    <div class="kpi in"><div class="kpi-label">NUCIA / 一斉メール事案</div><div class="kpi-val">${fmtInt(nucCnt)} <span style="font-size:0.8rem">件</span></div><div class="kpi-sub">東電一斉メール: ${fmtInt(mailCnt)} 件</div></div>`;
+
   renderPlantReactor();
   renderPlantMp();
-  renderPlantGw();
-  renderPlantDrain();
   renderPlantAir();
+  renderPlantDrain();
   renderPlantWorkers();
   renderPlantTrouble();
+}
+
+function renderPlantTab() {
+  renderWaterAlpsTab();
+  renderPlantOpsTab();
 }
 
 function renderPlantAir() {
@@ -3909,9 +3985,33 @@ $("headMeta").textContent =
   `更新: ${DATA.generated_at} ｜ 海側 ${Object.keys(STATIONS).length}地点 ・ 汚染水 ${ACC.water?.length||0}週 ・ 港湾内魚 ${fmtInt(IN_ROWS.length)}件 ・ 港湾外魚 ${fmtInt(OUT_ROWS.length)}件 ・ 海藻 ${fmtInt(SW_ROWS.length)}件`;
 
 const renderedTabs = new Set();
-function activateTab(tab) {
+const BIOTA_SUBS = new Set(["overview", "port_in", "port_out", "seaweed", "h3_sr"]);
+let activeBiotaSub = "overview";
+
+function activateBiotaSub(sub) {
+  if (!BIOTA_SUBS.has(sub)) sub = "overview";
+  activeBiotaSub = sub;
+  document.querySelectorAll("#biotaSubTabs .subtab-btn").forEach(b => b.classList.toggle("active", b.dataset.sub === sub));
+  document.querySelectorAll("#tab-biota > .panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + sub));
+  if (sub === "overview") {
+    if (!renderedTabs.has(sub)) { renderOverview(); renderedTabs.add(sub); }
+    else drawOverviewChart();
+  }
+  if (sub === "port_in") { if (!renderedTabs.has(sub)) { inExplorer.refresh(); renderedTabs.add(sub); } else inExplorer.redraw(); }
+  if (sub === "port_out") { if (!renderedTabs.has(sub)) { outExplorer.refresh(); renderedTabs.add(sub); } else outExplorer.redraw(); }
+  if (sub === "seaweed") { renderSeaweed(); renderedTabs.add(sub); }
+  if (sub === "h3_sr") { renderH3Distance(); renderH3(); renderSr(); renderedTabs.add(sub); }
+}
+
+function activateTab(rawTab) {
+  let tab = rawTab || "seaside_map";
+  if (tab === "plant") tab = "water_alps";
+  if (BIOTA_SUBS.has(tab)) {
+    activeBiotaSub = tab;
+    tab = "biota";
+  }
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tab));
+  document.querySelectorAll("main > .panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tab));
   if (tab === "seaside_map") {
     if (!renderedTabs.has(tab)) {
       selectStation(selectedSid);
@@ -3923,18 +4023,14 @@ function activateTab(tab) {
     }
   }
   if (tab === "port_leakage") { renderLeakageTab(); renderedTabs.add(tab); }
-  if (tab === "plant") { renderPlantTab(); renderedTabs.add(tab); }
-  if (tab === "overview") {
-    if (!renderedTabs.has(tab)) { renderOverview(); renderedTabs.add(tab); }
-    else drawOverviewChart();
-  }
-  if (tab === "port_in") { if (!renderedTabs.has(tab)) { inExplorer.refresh(); renderedTabs.add(tab); } else inExplorer.redraw(); }
-  if (tab === "port_out") { if (!renderedTabs.has(tab)) { outExplorer.refresh(); renderedTabs.add(tab); } else outExplorer.redraw(); }
-  if (tab === "seaweed") { renderSeaweed(); renderedTabs.add(tab); }
-  if (tab === "h3_sr") { renderH3Distance(); renderH3(); renderSr(); renderedTabs.add(tab); }
+  if (tab === "water_alps") { renderWaterAlpsTab(); renderedTabs.add(tab); }
+  if (tab === "plant_ops") { renderPlantOpsTab(); renderedTabs.add(tab); }
+  if (tab === "biota") { activateBiotaSub(activeBiotaSub); renderedTabs.add("biota"); }
   if (tab === "sources") { renderSourcesTab(); renderedTabs.add(tab); }
 }
+window.activateTab = activateTab;
 document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => activateTab(b.dataset.tab)));
+document.querySelectorAll("#biotaSubTabs .subtab-btn").forEach(b => b.addEventListener("click", () => activateBiotaSub(b.dataset.sub)));
 window.addEventListener("resize", () => {
   const active = document.querySelector(".tab-btn.active")?.dataset.tab || "seaside_map";
   activateTab(active);

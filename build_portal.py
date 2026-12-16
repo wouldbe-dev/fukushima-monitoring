@@ -22,7 +22,7 @@ def records():
 def bridge(folder):
     p=folder/'Integrated-dashboard.html'
     code="""<script id="portalRoute">
-function portalTab(){const id=location.hash.slice(1);for(const b of document.querySelectorAll('button[data-tab]'))if(b.dataset.tab===id)b.click()}
+function portalTab(){const id=location.hash.slice(1);if(!id)return;if(typeof window.activateTab==='function'){window.activateTab(id);return;}for(const b of document.querySelectorAll('button[data-tab]'))if(b.dataset.tab===id)b.click()}
 addEventListener('load',portalTab);addEventListener('hashchange',portalTab);
 </script>"""
     if p.exists():
