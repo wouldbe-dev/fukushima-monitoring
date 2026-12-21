@@ -42,6 +42,11 @@ def months(start, end):
             y, m = y + 1, 1
 
 
+def fy_final(fy):
+    """fy年度の公開データが確定したとみなせるか（年度末分は年度が替わってから公表されるため、9月末までは取り直す）"""
+    return dt.date.today() >= dt.date(fy + 1, 10, 1)
+
+
 def last_row_with_date(ws, col, start=1):
     last = None
     for r in range(start, ws.max_row + 1):
@@ -209,6 +214,13 @@ def calendar_urls(kind, start, end):
         yield y, m, url
 
 
+def calendar_month(html):
+    """カレンダーの見出し「YYYY年M月」→ (年, 月)。1つに決まらなければ None"""
+    text = U.nfkc(U.BeautifulSoup(html, "lxml").get_text())
+    found = {(int(a), int(b)) for a, b in re.findall(r"(20\d\d)年\s*(\d{1,2})月(?!\s*\d+日)", text)}
+    return found.pop() if len(found) == 1 else None
+
+
 def parse_calendar(html, y, m):
     """カレンダー → [(tank, date, kind, payload)] kind: 'discharge'(payload=m3) / 'analysis'(payload=url)"""
     s = U.BeautifulSoup(html, "lxml")
@@ -352,13 +364,24 @@ def update_tank_sheet(plan, kind):
     today = dt.date.today()
     events = []
     start = last_date - dt.timedelta(days=40)  # 直前の分析結果も拾う
+    lastmonth = today.replace(day=1) - dt.timedelta(days=1)
+    missing, covered = [], set()
     for y, m, url in calendar_urls(kind, start, today):
-        html = cached_html(url, (y, m) < (today.year, today.month))
+        html = cached_html(url, (y, m) < (lastmonth.year, lastmonth.month))  # 前月分は月替わり後の追記があるので取り直す
         if not html:
-            plan.note(sec, f"⚠ カレンダーが見つかりません: {url}")
+            missing.append((y, m, url))
             continue
-        events += parse_calendar(html, y, m)
-    dis = sorted({(d, t, v) for t, d, k, v in events if k == "discharge" and d > last_date})
+        # 月初めは「今月」のページがまだ前月のことがある。見出しの年月で読み、今日の月とは決めつけない
+        ym = calendar_month(html)
+        if ym is None or ym > (today.year, today.month):
+            plan.note(sec, f"⚠ カレンダーの年月を確認できないため読み飛ばしました: {url}")
+            continue
+        covered.add(ym)
+        events += parse_calendar(html, *ym)
+    for y, m, url in missing:
+        if (y, m) not in covered:
+            plan.note(sec, f"⚠ カレンダーが見つかりません: {url}")
+    dis = sorted({(d, t, v) for t, d, k, v in events if k == "discharge" and last_date < d <= today})
     ana = defaultdict(list)  # tank -> [(date, url)]
     links = defaultdict(set)  # url -> tanks
     for t, d, k, v in events:
@@ -939,7 +962,7 @@ def drain_csv_records(since):
     import io
     today = dt.date.today()
     fy_now = today.year if today.month >= 4 else today.year - 1
-    pages = [(fy, fy < fy_now) for fy in range(max(2015, since.year - 1), fy_now)] + [("index", False)]
+    pages = [(fy, fy_final(fy)) for fy in range(max(2015, since.year - 1), fy_now)] + [("index", False)]
     urls = []
     for fy, past in pages:
         html = cached_html(DRAIN_IDX.format(fy), past)

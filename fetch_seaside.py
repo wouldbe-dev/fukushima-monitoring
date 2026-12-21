@@ -149,6 +149,19 @@ def fetch_url_cached(session: requests.Session, url: str, dest: Path, force: boo
     return None
 
 
+def fy_closed(fy: int) -> dt.date:
+    """fy年度のデータが出そろったとみなす日。年度末の採取分は年度が替わってから公表される。"""
+    return dt.date(fy + 1, 10, 1)
+
+
+def is_final(url: str, dest: Path) -> bool:
+    """過年度CSVの手元の写しが、年度末分の公表が終わった後に取得したものか。"""
+    m = re.search(r"/csv/(\d{4})/", url)
+    if not m:
+        return True
+    return dt.date.fromtimestamp(dest.stat().st_mtime) >= fy_closed(int(m.group(1)))
+
+
 def discover_csv_urls(offline: bool = False, start_year: int = 2015) -> list[tuple[str, str, bool]]:
     """[(csv_url, category, is_past_fy)] を返す。"""
     SEASIDE_HTML.mkdir(parents=True, exist_ok=True)
@@ -161,7 +174,8 @@ def discover_csv_urls(offline: bool = False, start_year: int = 2015) -> list[tup
         # 現行年度 index-j.html + 過去年度 YYYY-j.html
         pages = [(f"{BASE}/decommission/data/daily_analysis/{slug}/index-j.html", f"{slug}_index.html", False)]
         for fy in range(start_year, fy_now):
-            pages.append((f"{BASE}/decommission/data/daily_analysis/{slug}/{fy}-j.html", f"{slug}_{fy}.html", True))
+            pages.append((f"{BASE}/decommission/data/daily_analysis/{slug}/{fy}-j.html", f"{slug}_{fy}.html",
+                          today >= fy_closed(fy)))
 
         for url, fname, past in pages:
             raw = fetch_url_cached(s, url, SEASIDE_HTML / fname, force=not past, offline=offline)
@@ -198,10 +212,11 @@ def download_csvs(items: list[tuple[str, str, bool]], offline: bool = False) -> 
     for url, cat, past in items:
         fn = re.sub(r"[^A-Za-z0-9._-]+", "_", url.split("://", 1)[-1])
         dest = SEASIDE_CSV / fn
-        if dest.exists() and dest.stat().st_size > 20 and (offline or past):
+        reuse = dest.exists() and dest.stat().st_size > 20 and (offline or (past and is_final(url, dest)))
+        if reuse:
             ready.append((dest, cat))
         elif not offline:
-            to_dl.append((url, dest, cat, not past))
+            to_dl.append((url, dest, cat, True))
 
     if to_dl:
         print(f"海側サンプリングCSVをダウンロード中: {len(to_dl)} 件 ...")
@@ -461,6 +476,72 @@ def fetch_current_drain_csvs(offline: bool = False) -> list[Path]:
     return out
 
 
+def fetch_past_drain_csvs(offline: bool = False, start_year: int = 2015) -> list[Path]:
+    """過年度の構内排水路CSV。ローカルでは backfill.py が cache/ に保存済みのものは取り直さない。"""
+    today = dt.date.today()
+    fy_now = today.year if today.month >= 4 else today.year - 1
+    s = make_session()
+    out = {}
+    for fy in range(fy_now - 1, start_year - 1, -1):
+        page = f"{BASE}/decommission/data/daily_analysis/drainage_channel/{fy}-j.html"
+        raw = fetch_url_cached(s, page, SEASIDE_HTML / f"drainage_{fy}.html", force=today < fy_closed(fy), offline=offline)
+        if not raw:
+            if not offline:
+                break  # 遮断中に全年度を試して時間を使い切らない
+            continue
+        for h in re.findall(r'href="([^"]+\.csv)"', raw.decode("utf-8", errors="ignore")):
+            u = urljoin(page, h)
+            fn = re.sub(r"[^A-Za-z0-9._-]+", "_", u.split("://", 1)[-1])
+            root_p, dest = CACHE_DIR / fn, DRAIN_CUR_DIR / fn
+            if fn in out or (root_p.exists() and is_final(u, root_p)):
+                continue
+            if fetch_url_cached(s, u, dest, force=dest.exists() and not is_final(u, dest), offline=offline):
+                out[fn] = dest
+    return list(out.values())
+
+
+def load_baseline() -> dict:
+    """これまでに保存した版のうち新しい方の stations"""
+    best = {}
+    for p in (OUT_JSON, TOOL_DIR / "data" / "parsed_seaside.json"):
+        try:
+            obj = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if obj.get("stations") and obj.get("updated_at", "") > best.get("updated_at", ""):
+            best = obj
+    return best.get("stations", {})
+
+
+def fill_drain_from_baseline(compact: dict, base: dict) -> int:
+    """今回の原表に無い排水路の採取日を保存版から補う（過年度CSVを取得できない環境で履歴が欠けるのを防ぐ）"""
+    added = 0
+    for sid, old in base.items():
+        rows = old.get("media", {}).get("drain")
+        if not rows:
+            continue
+        obj = compact.setdefault(sid, {k: old[k] for k in ("id", "label", "group")} | {"media": {}})
+        cur = obj["media"].setdefault("drain", [])
+        have = {r[0] for r in cur}
+        extra = [r for r in rows if r[0] not in have]
+        if extra:
+            cur.extend(extra)
+            cur.sort(key=lambda r: r[0])
+            added += len(extra)
+    return added
+
+
+def shrunken_series(compact: dict, base: dict) -> list[str]:
+    """保存版より採取日が目立って減った系列（取得の一部が失敗したときの検出）"""
+    out = []
+    for sid, old in base.items():
+        for med, rows in old.get("media", {}).items():
+            n = len(compact.get(sid, {}).get("media", {}).get(med, []))
+            if len(rows) >= 20 and n < len(rows) * 0.95:
+                out.append(f"{sid}/{med} {len(rows)}→{n}日")
+    return out
+
+
 def add_drainage_stations(stations: dict, cur_drain_csvs: list[Path] | None = None):
     """既存の排水路キャッシュ（cache/*.csv + 当年度CSV + cache/drain_pdf_all.json）から7排水路を統合する。"""
     import sys
@@ -615,6 +696,7 @@ def main():
     ap = argparse.ArgumentParser(description="福島第一 海側サンプリングポイントデータ取得")
     ap.add_argument("--offline", action="store_true", help="キャッシュのみで実行")
     ap.add_argument("--start-year", type=int, default=2015, help="取得開始年度（既定: 2015）")
+    ap.add_argument("--accept-shrink", action="store_true", help="採取日が保存版より減っていても更新する（分類の見直しなど意図した減少のとき）")
     args = ap.parse_args()
 
     print(f"1/3 東電CSVポータルを巡回中（{args.start_year}年度〜最新）...")
@@ -623,8 +705,8 @@ def main():
 
     print("2/3 未取得CSVをダウンロード中 ...")
     files = download_csvs(items, offline=args.offline)
-    cur_drain_csvs = fetch_current_drain_csvs(offline=args.offline)
-    print(f"    解析対象CSV: {len(files)} 件（＋当年度排水路 {len(cur_drain_csvs)} 件）")
+    cur_drain_csvs = fetch_past_drain_csvs(offline=args.offline) + fetch_current_drain_csvs(offline=args.offline)
+    print(f"    解析対象CSV: {len(files)} 件（＋排水路 {len(cur_drain_csvs)} 件）")
 
     # 海外クラウドIP等で東電CSV取得が遮断された場合（0〜数件）は、既存の完全ベースラインを破壊しない
     if len(files) < 10:
@@ -647,7 +729,7 @@ def main():
     if not hist_2tb_p.exists():
         hist_2tb_p = TOOL_DIR / "data" / "parsed_2tb_history.json"
     hist_2tb_sig = hist_2tb_p.stat().st_size if hist_2tb_p.exists() else 0
-    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v5"
+    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v6"
     if OUT_JSON.exists():
         try:
             old_meta = json.loads(OUT_JSON.read_text(encoding="utf-8"))
@@ -662,6 +744,18 @@ def main():
     add_2tb_history(stations)
     add_drainage_stations(stations, cur_drain_csvs=cur_drain_csvs)
     compact = compact_station_series(stations)
+    base = load_baseline()
+    filled = fill_drain_from_baseline(compact, base)
+    if filled:
+        print(f"  排水路: 原表に無い {filled:,} 日分を保存版から補完")
+    lost = shrunken_series(compact, base)
+    if lost and not args.accept_shrink:
+        # 取得の一部失敗とみなし、保存版を残す（上書きしない）
+        print(f"⚠ 採取日が保存版より減った系列が {len(lost)} 件あるため更新を中止し、保存版を保持します: {', '.join(lost[:5])}")
+        if not OUT_JSON.exists():
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            OUT_JSON.write_bytes((TOOL_DIR / "data" / "parsed_seaside.json").read_bytes())
+        raise SystemExit(1)
 
     payload = {
         "updated_at": dt.datetime.now().isoformat(timespec="seconds"),

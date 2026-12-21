@@ -173,7 +173,11 @@ public static extern uint SetThreadExecutionState(uint flags);
         if (-not $SkipExcel -and $accWb -and (Test-ExcelUnlocked $accWb)) {
             Write-Log "事故データ集Excelブックが未使用のため自動更新（作業員OCR含む）を実行します..."
             $rc = Invoke-Logged $psExe @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "run_update.ps1"), "-Yes")
-            if ($rc -ne 0) {
+            if ($rc -eq 2) {
+                # ブックへの書き込みは完了。一部シートに ⚠ がある
+                $warnings += "事故データ集の一部シートに⚠（上のレポート参照）"
+                Write-Log "[WARN] 事故データ集: 一部シートを更新できていません。レポートの ⚠ を確認してください。"
+            } elseif ($rc -ne 0) {
                 $warnings += "run_update (exit=$rc)"
                 Write-Log "[WARN] 事故データ集Excel更新失敗 (exit=$rc) → クラウド差分更新フォールバック実行"
                 $null = Invoke-Logged $py @("update_accident_cloud.py")
@@ -229,8 +233,10 @@ public static extern uint SetThreadExecutionState(uint flags);
 
     if ($warnings.Count -gt 0) {
         Write-Log "[注意] 一部ステップで警告がありましたが処理を完了しました: $($warnings -join ', ')"
+        Write-Log "=== 警告ありで終了（$($warnings.Count) 件） ==="
+    } else {
+        Write-Log "=== 正常終了 ==="
     }
-    Write-Log "=== 正常終了 ==="
 } catch {
     Write-Log "[ERROR] $_"
     throw

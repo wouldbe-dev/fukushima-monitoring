@@ -587,9 +587,91 @@ def mail_body(url):
     return "\n".join(body)
 
 
+def title_key(title):
+    return re.sub(r"\s", "", norm_title(title))
+
+
+def trouble_mails(since):
+    """since 以降の福島第一の一斉メールを古い順に [(日付, 件名, URL)]（一覧ページは新しい順に並んでいる）"""
+    out = []
+    for y in range(since.year, dt.date.today().year + 1):
+        s = soup(MAIL_URL.format(y=y))
+        if s is None:
+            continue
+        page = []
+        for dtag in s.find_all("dt"):
+            d = parse_date_jp(dtag.get_text())
+            dd = dtag.find_next_sibling("dd")
+            a = dd.find("a", href=True) if dd else None
+            # 同日の後続事案・続報を取りこぼさないよう d < since のみスキップ
+            if not d or not a or d < since:
+                continue
+            title = a.get_text(" ", strip=True)
+            if not EXCLUDE.search(title):
+                page.append((d, title, requests.compat.urljoin(BASE, a["href"])))
+        out += sorted(reversed(page), key=lambda x: x[0])  # 安定ソートなので同日内は公表順のまま
+    return out
+
+
+def group_incidents(mails):
+    """メールを事案ごとにまとめる。「続報」の付かないメールは、同じ件名でも新しい事案の第1報とみなす"""
+    out, current = [], {}
+    for d, title, url in mails:
+        k = title_key(title)
+        followup = "続報" in title
+        if followup and k in current:
+            current[k]["urls"].append(url)
+            continue
+        g = {"key": k, "date": d, "title": norm_title(title), "urls": [url], "orphan": followup}
+        out.append(g)
+        current[k] = g
+    return out
+
+
+def match_incidents(incidents, rows):
+    """事案を既存行と突き合わせる。rows: [(件名キー, 日付, 行の識別子, 自動取得の行か)]
+    → (既存行への続報 [(識別子, 事案)], 新しい事案 [事案])"""
+    followups, new, used = [], [], set()
+    for g in incidents:
+        best = None
+        for k, d, ref, auto in rows:
+            if k != g["key"] or d is None:
+                continue
+            gap = (g["date"] - d).days
+            if g["orphan"]:            # 第1報が取得範囲より前にある続報 → 直近の同名事案へ
+                ok = 0 <= gap <= 60
+            else:                      # 手入力の行は公表日と発生日が1日ずれることがある
+                ok = ref not in used and abs(gap) <= (0 if auto else 1)
+            if ok and (best is None or abs(gap) < best[0]):
+                best = (abs(gap), ref)
+        if best is None:
+            new.append(g)
+            continue
+        used.add(best[1])
+        if g["orphan"] or len(g["urls"]) > 1:
+            followups.append((best[1], g))
+    return followups, new
+
+
+def incident_body(urls):
+    """事案の本文。最新の続報がそれまでの内容を含まない場合は全報をつなげる"""
+    body = mail_body(urls[-1])
+    if len(urls) > 1 and "お知らせ済み" not in body:
+        body = "\n\n【続報】\n".join(p for p in (mail_body(u) for u in urls) if p)
+    return body
+
+
+def followup_body(old_body, url):
+    """既存の本文に続報を反映した本文（変更がなければ None）"""
+    body = mail_body(url)
+    if not body or re.sub(r"\s", "", nfkc(body)) in re.sub(r"\s", "", nfkc(old_body)):
+        return None
+    return body if "お知らせ済み" in body else (f"{old_body}\n\n【続報】\n{body}" if old_body else body)
+
+
 def update_trouble(plan, max_items=200):
     ws = plan.wb["トラブル"]
-    last_date, last_row, titles, title_rows = None, 3, set(), {}
+    last_date, last_row, rows = None, 3, []
     for r in range(4, ws.max_row + 1):
         d = parse_date_jp(ws.cell(r, 2).value)
         if d:
@@ -597,54 +679,18 @@ def update_trouble(plan, max_items=200):
         if ws.cell(r, 2).value is not None or ws.cell(r, 3).value is not None:
             last_row = r
         if ws.cell(r, 3).value:
-            k = re.sub(r"\s", "", norm_title(str(ws.cell(r, 3).value)))
-            titles.add(k)
-            title_rows[k] = (r, str(ws.cell(r, 4).value or ""))
-    today = dt.date.today()
-    items = []
-    for y in range(last_date.year, today.year + 1):
-        s = soup(MAIL_URL.format(y=y))
-        if s is None:
-            continue
-        for dtag in s.find_all("dt"):
-            d = parse_date_jp(dtag.get_text())
-            dd = dtag.find_next_sibling("dd")
-            a = dd.find("a", href=True) if dd else None
-            # 同日の後続事案・続報を取りこぼさないよう d < last_date のみスキップ（重複は件名キーで判定）
-            if not d or not a or d < last_date:
-                continue
-            title = a.get_text(" ", strip=True)
-            if EXCLUDE.search(title):
-                continue
-            items.append((d, title, requests.compat.urljoin(BASE, a["href"])))
-    groups = {}
-    for d, title, url in sorted(items):
-        k = re.sub(r"\s", "", norm_title(title))
-        g = groups.setdefault(k, {"date": d, "title": norm_title(title), "urls": [], "has_followup": False})
-        g["urls"].append(url)
-        if re.search(r"続報", title):
-            g["has_followup"] = True
+            rows.append((title_key(str(ws.cell(r, 3).value)), d, r, "自動取得" in str(ws.cell(r, 5).value or "")))
+    followups, new = match_incidents(group_incidents(trouble_mails(last_date)), rows)
 
     # 既存事案への続報反映
     updated_fu = 0
-    for k, g in groups.items():
-        if k not in title_rows or not g["has_followup"]:
-            continue
-        old_r, old_body = title_rows[k]
-        body = mail_body(g["urls"][-1])
-        if not body:
-            continue
-        norm_new = re.sub(r"\s", "", body)
-        norm_old = re.sub(r"\s", "", old_body)
-        if norm_new and norm_new not in norm_old:
-            new_body = body if "お知らせ済み" in body else (f"{old_body}\n\n【続報】\n{body}" if old_body else body)
-            if plan.set("トラブル", f"D{old_r}", new_body[:30000], "text"):
-                updated_fu += 1
-                plan.note(SEC_TRB, f"続報更新 {old_r}行: {g['date']:%Y/%m/%d} {g['title']}")
+    for r, g in followups:
+        body = followup_body(str(ws.cell(r, 4).value or ""), g["urls"][-1])
+        if body and plan.set("トラブル", f"D{r}", body[:30000], "text"):
+            updated_fu += 1
+            plan.note(SEC_TRB, f"続報更新 {r}行: {g['date']:%Y/%m/%d} {g['title']}")
         time.sleep(0.5)
 
-    new = [g for k, g in groups.items() if k not in titles]
-    new.sort(key=lambda g: g["date"])
     if not new:
         if not updated_fu:
             plan.note(SEC_TRB, f"新しい事案はありません（シート最終: {last_date:%Y/%m/%d}）。")
@@ -652,13 +698,9 @@ def update_trouble(plan, max_items=200):
     row = last_row
     for g in new[:max_items]:
         row += 1
-        body = mail_body(g["urls"][-1])  # 最新の続報（通常はそれまでの内容も含む）
-        if len(g["urls"]) > 1 and "お知らせ済み" not in body:
-            parts = [mail_body(u) for u in g["urls"]]
-            body = "\n\n【続報】\n".join(p for p in parts if p)
         plan.set("トラブル", f"B{row}", f"{g['date']:%Y年 %m月 %d日}", "text")
         plan.set("トラブル", f"C{row}", g["title"], "text")
-        plan.set("トラブル", f"D{row}", body[:30000], "text")
+        plan.set("トラブル", f"D{row}", incident_body(g["urls"])[:30000], "text")
         plan.set("トラブル", f"E{row}", "東電一斉メール(自動取得)", "text")
         plan.note(SEC_TRB, f"追加 {row}行: {g['date']:%Y/%m/%d} {g['title']}")
         time.sleep(0.5)
@@ -841,12 +883,17 @@ def main():
         if args.only and key not in args.only:
             continue
         print(f"取得中: {sec}")
+        n_ops, charts = len(plan.ops), dict(plan.charts)
         try:
             fn()
-        except Exception as e:  # 1つ失敗しても他は続ける
+        except Exception as e:  # 1つ失敗しても他は続ける（途中まで作った書き込みは取り消す）
+            del plan.ops[n_ops:]
+            plan.charts = charts
             plan.note(sec, f"⚠ エラー: {type(e).__name__}: {e}")
 
+    warnings = [f"{sec}: {l.strip()}" for sec, ls in plan.report.items() for l in ls if "⚠" in l]
     plan_json = {
+        "warnings": warnings,
         "workbook": str(Path(args.workbook).resolve()),
         "created": dt.datetime.now().isoformat(timespec="seconds"),
         "ops": plan.ops,

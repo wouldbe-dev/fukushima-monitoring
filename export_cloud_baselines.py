@@ -40,8 +40,9 @@ def main():
         raise RuntimeError("事故データ集ブックが見つかりません")
 
     # Excelが開かれてスキップされた場合でも update_accident_cloud.py の最新差分を統合
-    st_p = CACHE_DIR / "accident_state.json"
-    if st_p.exists():
+    # （ブックの方が新しければ、ブックに反映済みなので使わない）
+    st_p = CACHE_DIR / "accident_cloud_state.json"
+    if st_p.exists() and wb_acc and st_p.stat().st_mtime > wb_acc.stat().st_mtime:
         try:
             st = json.loads(st_p.read_text(encoding="utf-8"))
             # workers: 年月キーでマージ
@@ -55,7 +56,7 @@ def main():
             if st.get("rain_m"):
                 rm = {r[0]: r[1] for r in acc.get("rain_m", [])}
                 for r in st["rain_m"]:
-                    if r[0] not in rm:
+                    if r[1] > rm.get(r[0], -1):  # 最新月は週が進むと増える
                         rm[r[0]] = r[1]
                 acc["rain_m"] = [[k, rm[k]] for k in sorted(rm.keys())]
             # discharge: 回次キーでマージ
@@ -68,11 +69,13 @@ def main():
             # trouble: (日付, 件名) で未収録を追加
             if st.get("trouble"):
                 seen = {(r[0], r[1]) for r in acc.get("trouble", [])}
-                extra = [r for r in st["trouble"] if (r[0], r[1]) not in seen]
+                newest = max((r[0] for r in acc.get("trouble", [])), default="")
+                # ブックで直した・消した過去の行を復活させないよう、ブックの最終日以降だけを足す
+                extra = [r for r in st["trouble"] if r[0] >= newest and (r[0], r[1]) not in seen]
                 if extra:
-                    acc["trouble"] = sorted(acc.get("trouble", []) + extra, key=lambda x: x[0], reverse=True)
+                    acc["trouble"] = sorted(acc.get("trouble", []) + extra, key=lambda x: x[0])
         except Exception as e:
-            print(f"  [warn] accident_state.json マージスキップ: {e}")
+            print(f"  [warn] accident_cloud_state.json マージスキップ: {e}")
 
     acc["source_workbook"] = "accident_base.json"
     (DATA_DIR / "accident_base.json").write_text(

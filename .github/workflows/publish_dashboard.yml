@@ -32,6 +32,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    env:
+      TZ: Asia/Tokyo  # 更新日時・年度・月の判定を日本時間でそろえる
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -58,6 +60,7 @@ jobs:
         run: |
           mkdir -p cache
           : > cache/refresh-errors.txt
+          python sync_baseline.py
 
       - name: 1/6 Fetch seaside CSVs & drainage flow PDFs (falls back to data/ baseline if Akamai-blocked)
         if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update monitoring data (')
