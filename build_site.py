@@ -1,6 +1,7 @@
 """Build a complete GitHub Pages artifact using the same templates as local refresh."""
 from pathlib import Path
 import argparse,csv,gzip,json,shutil
+import underground
 from build_integrated_dashboard import build_integrated_html
 from build_portal import build
 from compute_port_leakage import OUT_JSON
@@ -42,6 +43,9 @@ def verify(dest):
             for r in records:
                 if r[11]:
                     assert abs(float(r[10])-float(r[9])-float(r[11]))<1e-7
+    for name in ('Fukushima-1F-3D.html','Fukushima-Coast-3D.html'):
+        page=(dest/name).read_text(encoding='utf8')
+        assert '陸側遮水壁（凍土壁' in page and '山側サブドレン' in page,name
     print('Verified coastal view, tracer tables and',len(table),'monthly balances')
 def main(dest):
     dest.mkdir(parents=True,exist_ok=True)
@@ -49,6 +53,7 @@ def main(dest):
     for p in (ROOT/'data/research').iterdir():
         if p.is_file():shutil.copyfile(p,dest/p.name)
     (dest/'Fukushima-1F-3D.html').write_bytes(gzip.decompress((ROOT/'data/viewer.html.gz').read_bytes()))
+    underground.patch(dest/'Fukushima-1F-3D.html')
     build_integrated_html(dest/'Integrated-dashboard.html')
     warnings=ROOT/'cache/refresh-errors.txt'
     build(dest,warnings.read_text(encoding='utf8').splitlines() if warnings.exists() else [])

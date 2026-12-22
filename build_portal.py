@@ -53,7 +53,8 @@ def coastal_view(folder,viewer):
     lib=page[page.rindex("<script>",0,start-15)+8:].split("</script>",1)[0]
     if "three.js authors" not in lib:raise ValueError("Embedded Three.js missing")
     data=json.JSONDecoder().raw_decode(page[start+len("const data="):])[0]
-    model=data;geometry=json.dumps([[o["layer"],o["parts"]] for o in data],separators=(",",":"))
+    model=data;group=lambda o:"uIce" if o["layer"]=="ice" else "uSub" if "サブドレン" in o["title"] else o["layer"]
+    geometry=json.dumps([[group(o),o["parts"]] for o in data],separators=(",",":"))
     arch=page[page.index("function archGeometry("):page.index("const edges=new T.EdgesGeometry(")]
     result=template.read_text(encoding="utf8").replace("/*THREELIB*/",lib).replace("/*ARCH*/",arch).replace("/*LOCALPARTS*/",geometry)
     import calendar

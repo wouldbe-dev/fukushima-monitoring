@@ -8,8 +8,8 @@ const samplingSites=[];
 for(const p of samplingSites)sitePointList.push({group:p.group,name:p.name,x:p.xyz[0],z:p.xyz[2],keys:p.keys.filter(k=>siteSeries[k]),desc:p.desc,url:p.url});
 }
 const siteGround=new T.Group(),siteSea=new T.Group();world.add(siteGround,siteSea);
-let siteChosen=null,siteDots,sitePaintZone=()=>{};
-const siteLayers=['sTank','sBuild','sWaste','sDrain','sPoint','sLine'];
+const siteUnder=['サブドレン','ドレン・ウェル','地下水バイパス揚水井'];let siteWall,siteChosen=null,siteDots,sitePaintZone=()=>{};
+const siteLayers=['sTank','sBuild','sWaste','sDrain','sPoint','sLine','uBypass'];
 let siteHeightGrid;
 const siteHeight=(()=>{
  const [x0,x1,z0,z1,s]=siteData.grid,n=(x1-x0)/s+1,m=(z1-z0)/s+1,H=siteData.dem.map((v,k)=>{
@@ -97,9 +97,15 @@ const siteHeight=(()=>{
   const i=Math.floor(path.length/2),[a,b]=path[i-1],[c,d]=path[i];if(!name.includes('B側'))sitePin(name.replace('（C側）',''),(a+c)/2,siteHeight((a+c)/2,(b+d)/2)+4,(b+d)/2,'sDrain',()=>siteShow(info.t,info.d),0)
  }
  mesh('sLine',ribbon(siteData.limit,7,3,26),flat(0xff5d5d,.95,true),null,19);
+ // groundwater bypass: wells to a schematic depth, pipes to the temporary tanks and to the sea
+ const {pipes,out,low}=siteData.bypass,say=k=>({t:info[k][0],d:info[k][1]+' '+info[k][2]}),by=say('bypass');
+ for(const [x,z] of Object.values(siteData.wells)){const top=siteHeight(x,z)+1,o=new T.Mesh(cyl,lambert(0x6fd3ff));o.position.set(x,(top+low)/2,z);o.scale.set(4,top-low,4);o.userData.site=by;layers.uBypass.add(o)}
+ mesh('uBypass',ribbon(pipes,5,2.5),flat(0x6fd3ff,.95,true),by,22);mesh('uBypass',ribbon([out],5,2.5),flat(0xffffff,.9,true),{t:'地下水バイパスの放水配管',d:by.d},22);
+ for(const [k,x,z,name] of [['bypass',55,372,'地下水バイパス揚水井'],['bypass',50,656,'一時貯留タンク'],['bypass',439.2,72.8,'バイパス放水口'],['sub',-216,157,'山側サブドレン'],['sub',37.7,60.5,'海側サブドレン']]){sitePin(name,x,siteHeight(x,z)+3,z,k==='sub'?'uSub':'uBypass',()=>siteShow(say(k).t,say(k).d),1,()=>current==='under');marks.find(m=>m.b.textContent===name).show=['under']}
+ siteWall=mesh('uIce',ribbon([...new Map(layers.uIce.children.filter(o=>o.scale.x>1&&o.scale.y<1&&o.position.y>5).map(o=>[o.uuid,[[-1,0],[1,0]].map(([s])=>[o.position.x+s*Math.cos(o.rotation.y)*o.scale.x/2,o.position.z-s*Math.sin(o.rotation.y)*o.scale.x/2])])).values()],6,2),flat(0x7ea6ff,.95,true),say('ice'),20);
 }
 function sitePin(name,x,y,z,g,act,rank=1,vis){
- pin('whole',name,x,y,z,'whole',g);const m=marks.pop();m.b.onclick=act;m.rank=rank;m.vis=vis;m.id='-';
+ pin('whole',name,x,y,z,g==='sPoint'?'whole under':'whole',g);const m=marks.pop();m.b.onclick=act;m.rank=rank;m.vis=vis;m.id='-';
  const at=marks.findIndex(k=>k.rank>rank);at<0?marks.push(m):marks.splice(at,0,m)
 }
 // points: replace schematic offshore positions with those of the TEPCO sea map
@@ -125,18 +131,18 @@ for(const p of sitePointList){
  const used=new Set(sitePointList.flatMap(p=>p.keys)),lost=Object.keys(siteSeries).filter(k=>!used.has(k));$('sLostN').textContent=lost.length+'件';$('sLost').textContent=lost.join('、')||'なし';
  const groups=[...new Set(sitePointList.map(p=>p.group))].sort((a,b)=>Object.keys(siteStyle).indexOf(a)-Object.keys(siteStyle).indexOf(b));
  $('sGroup').add(new Option('すべて',''));for(const g of groups){$('sGroup').add(new Option(g+'（'+sitePointList.filter(p=>p.group===g).length+'）',g));const e=document.createElement('span');e.innerHTML='<i style="display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #06202c;background:#'+siteStyle[g].toString(16).padStart(6,'0')+'"></i> ';e.append(g);$('sKey').append(e)}
- for(const p of sitePointList)sitePin(p.name.replace(' 採水点',''),p.x,p.y,p.z,'sPoint',()=>sitePointShow(p),p.group==='敷地境界の線量計'?1:3,()=>$('sGroup').value?p.group===$('sGroup').value:p===siteChosen||p.group==='敷地境界の線量計');
- $('sGroup').onchange=()=>{siteFill();const a=siteVisible();if($('sGroup').value){const X=a.map(p=>p.x),Z=a.map(p=>p.z),x=(Math.min(...X)+Math.max(...X))/2,z=(Math.min(...Z)+Math.max(...Z))/2;siteFocus(x,z,Math.max(260,(Math.max(...X)-Math.min(...X))*1.25,(Math.max(...Z)-Math.min(...Z))*1.4*w/h))}else go('whole')};
+ for(const p of sitePointList)sitePin(p.name.replace(' 採水点',''),p.x,p.y,p.z,'sPoint',()=>sitePointShow(p),p.group==='敷地境界の線量計'?1:3,()=>$('sGroup').value?p.group===$('sGroup').value:p===siteChosen||current==='whole'&&p.group==='敷地境界の線量計');
+ $('sGroup').onchange=()=>{siteFill();const a=siteVisible();if($('sGroup').value){const X=a.map(p=>p.x),Z=a.map(p=>p.z),x=(Math.min(...X)+Math.max(...X))/2,z=(Math.min(...Z)+Math.max(...Z))/2;siteFocus(x,z,Math.max(260,(Math.max(...X)-Math.min(...X))*1.25,(Math.max(...Z)-Math.min(...Z))*1.4*w/h))}else go(current)};
  $('sPoint').onchange=()=>{const p=sitePointList[+$('sPoint').value];if(p&&$('sPoint').value!==''){siteFocus(p.x,p.z,420);sitePointShow(p)}};siteFill()
 }
-function siteVisible(){const g=$('sGroup').value;return sitePointList.filter(p=>!g||p.group===g)}
+function siteVisible(){const g=$('sGroup').value;return sitePointList.filter(p=>g?p.group===g:current!=='under'||siteUnder.includes(p.group))}
 function siteFill(){
  const a=siteVisible();$('sPoint').replaceChildren(new Option('地点を選ぶ',''));for(const p of a)$('sPoint').add(new Option(p.name+(p.keys.length?'':'（推移なし）'),sitePointList.indexOf(p)));
  siteDots.geometry.setAttribute('position',new T.Float32BufferAttribute(a.flatMap(p=>[p.x,p.y,p.z]),3));siteDots.geometry.setAttribute('color',new T.Float32BufferAttribute(a.flatMap(p=>new T.Color(siteStyle[p.group]||0xffffff).toArray()),3))
 }
-function siteFocus(x,z,width){focus.set(x,Math.max(0,siteHeight(x,z)),z);zoom=Math.max(.52,Math.min(12,Math.max(views.whole[6],views.whole[7]*w/h)/Math.max(width,240)));draw()}
+function siteFocus(x,z,width){focus.set(x,Math.max(0,siteHeight(x,z)),z);zoom=Math.max(.52,Math.min(12,Math.max(views[current][6],views[current][7]*w/h)/Math.max(width,240)));draw()}
 function siteShow(title,desc,zone=-1){siteChosen=null;$('sPoint').value='';sitePaintZone(zone);$('sTitle').textContent=title;$('sDesc').textContent=desc;$('sNote').textContent='';$('sChart').replaceChildren();document.querySelector('aside').scrollTop=0;draw()}
-function siteReset(){siteShow('福島第一の敷地全体','タンク、建物、排水路、採水点を1枚に重ねました。丸い点を選ぶと濃度や線量の推移が出ます。タンクや建物を選ぶと概要が出ます。')}
+function siteReset(){if(current==='under')siteShow('遮水壁・サブドレン・地下水バイパス','青い壁が陸側遮水壁（凍土壁）、黄と緑の井戸が海側・山側のサブドレン、水色が高台の地下水バイパスです。壁や井戸を選ぶと説明が、丸い点を選ぶと濃度の推移が出ます。壁や井戸の深さは一部が模式値です。');else siteShow('福島第一の敷地全体','タンク、建物、排水路、採水点を1枚に重ねました。丸い点を選ぶと濃度や線量の推移が出ます。タンクや建物を選ぶと概要が出ます。')}
 function sitePointShow(p){
  siteShow(p.name,p.desc);siteChosen=p;if([...$('sPoint').options].some(o=>o.value===''+sitePointList.indexOf(p)))$('sPoint').value=sitePointList.indexOf(p);
  if(!p.keys.length){$('sNote').textContent='推移データは収録していません。'}else siteChart(p,p.keys[0]);
@@ -163,11 +169,11 @@ function siteChart(p,key,nu){
  if(!dose){const a=document.createElement('a');a.href='water.html';a.textContent='全データは水質ページへ';$('sNote').append(' ',a)}
 }
 function siteDraw(){
- const on=current==='whole';for(const k of siteLayers){layers[k].visible=on&&switches[k].checked;switches[k].parentElement.style.display=on?'':'none'}
- siteGround.visible=on&&switches.terrain.checked;siteSea.visible=on&&switches.water.checked;if(on)layers.terrain.visible=layers.water.visible=false
+ const on=siteOn();for(const k of siteLayers){layers[k].visible=on&&switches[k].checked;switches[k].parentElement.style.display=on?'':'none'}
+ siteGround.visible=on&&switches.terrain.checked;siteSea.visible=on&&switches.water.checked;for(const k of ['uIce','uSub'])layers[k].visible=switches[k].checked&&(on||layers.below.visible);siteWall.visible=current==='whole';if(on)layers.terrain.visible=layers.water.visible=false
 }
 function sitePick(px,py){
- if(current!=='whole')return false;let best=null,d=12;
+ if(!siteOn())return false;let best=null,d=12;
  if(layers.sPoint.visible)for(const p of siteVisible()){const v=new T.Vector3(p.x,p.y*world.scale.y,p.z).project(cam),r=Math.hypot((1+v.x)*w/2-px,(1-v.y)*h/2-py);if(r<d){d=r;best=p}}
  if(best){sitePointShow(best);return true}
  const objs=[...siteLayers.filter(k=>layers[k].visible).flatMap(k=>layers[k].children.filter(o=>o.userData.site)),...targets.filter(o=>o.parent.visible&&o.visible&&info[o.userData.id])];
