@@ -53,7 +53,7 @@ def coastal_view(folder,viewer):
     lib=page[page.rindex("<script>",0,start-15)+8:].split("</script>",1)[0]
     if "three.js authors" not in lib:raise ValueError("Embedded Three.js missing")
     data=json.JSONDecoder().raw_decode(page[start+len("const data="):])[0]
-    geometry=json.dumps([[o["layer"],o["parts"]] for o in data],separators=(",",":"))
+    model=data;geometry=json.dumps([[o["layer"],o["parts"]] for o in data],separators=(",",":"))
     arch=page[page.index("function archGeometry("):page.index("const edges=new T.EdgesGeometry(")]
     result=template.read_text(encoding="utf8").replace("/*THREELIB*/",lib).replace("/*ARCH*/",arch).replace("/*LOCALPARTS*/",geometry)
     import calendar
@@ -84,6 +84,8 @@ def coastal_view(folder,viewer):
     result=render_mono(result,folder,sea)
     from gw_budget import inject
     result=inject(result,folder,coast=True)
+    from site_map import inject as inject_site
+    result=inject_site(result,model,sea)
     (folder/"Fukushima-Coast-3D.html").write_text(result,encoding="utf8")
     if 'id="wideCoast"' not in page:
         tag='<nav id="views">'

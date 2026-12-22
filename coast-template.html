@@ -17,7 +17,7 @@ body:has(#siteNavBar:not([hidden])) main{height:calc(100dvh - 185px)}
 <div id="bar"><span id="meters"></span><div id="line"></div></div>
 <div id="legend"><i style="background:#ffb34f"></i>希釈後　<i style="background:#41d9f8"></i>取水　<i style="background:#c3a3ff"></i>地下部</div>
 </div><div class="row"><span>ドラッグで回転・右ドラッグで移動・スクロールで拡大</span><span id="note">平面距離は概算　／　寸法・深度は模式化</span></div></article>
-<aside><div id="gPanel" hidden>/*GW_PANEL*/</div><div id="mPanel" hidden>/*MONO_PANEL*/</div><div id="qPanel" hidden>/*QUAY_PANEL*/</div><div id="northPanel" hidden>/*NORTH_UI*/</div><div id="ordinary"><div id="type"></div><h2 id="title"></h2><p id="desc"></p><p id="qual"></p>
+<aside><div id="sPanel" hidden>/*SITE_PANEL*/</div><div id="gPanel" hidden>/*GW_PANEL*/</div><div id="mPanel" hidden>/*MONO_PANEL*/</div><div id="qPanel" hidden>/*QUAY_PANEL*/</div><div id="northPanel" hidden>/*NORTH_UI*/</div><div id="ordinary"><div id="type"></div><h2 id="title"></h2><p id="desc"></p><p id="qual"></p>
 <hr><h3>放水の順序</h3><div id="chain"></div>
 </div><hr><h3>断面とレイヤー</h3>
 <label>鉛直倍率 <input id="vertical" type="range" min="1" max="10" step="1" value="3"><output id="ratio"></output></label>
@@ -43,7 +43,7 @@ renderer.setPixelRatio(Math.min(2,devicePixelRatio));stage.append(renderer.domEl
 scene.add(world,new T.HemisphereLight(0xe8f8ff,0x99aabd,1.6));
 const sun=new T.DirectionalLight(0xfff4de,1.75);sun.position.set(-400,900,250);scene.add(sun);
 const layers={},switches={},marks=[],targets=[],surfaces=[];
-for(const [k,label] of Object.entries({above:'地上建屋',below:'地下構造',port:'港・防波堤',route:'放水系統',water:'海面',terrain:'地盤・海底',names:'地名・設備名'})){
+for(const [k,label] of Object.entries({above:'地上建屋',below:'地下構造',port:'港・防波堤',route:'放水系統',water:'海面',terrain:'地盤・海底',sTank:'タンク',sBuild:'建物・道路',sWaste:'廃棄物の保管エリア',sDrain:'排水路',sPoint:'採水点・線量計',sLine:'敷地境界',names:'地名・設備名'})){
  let g=layers[k]=new T.Group();world.add(g);g.name=label;
  let l=document.createElement('label'),b=switches[k]=document.createElement('input');b.type='checkbox';b.checked=true;l.append(b,label);$('layers').append(l);b.onchange=()=>{g.visible=b.checked;draw()}
 }
@@ -153,6 +153,7 @@ box('route',-811,-1030,28,25,-17,-10,0xffc065,'outlet');
 box('route',-811,-1030,14,14,-10,-8,pale,'outlet',1,0,cyl);
 const halo=add('route',new T.TorusGeometry(18,.45,8,48),gold,1,-811,.3,-1030,'outlet',false);halo.rotation.x=1.571;
 const info={
+ whole:['敷地全体','',''],
  budget:['地下水の収支','港内5排水路と護岸','負荷の仮定'],
  mono:['物揚場排水路','雨天調査の系統と基底流の試算','模式図'],
  quay:['物揚場と遮水壁外','直接流入の条件比較','未較正の試算'],
@@ -181,6 +182,7 @@ const info={
 };
 
 const views={
+ whole:["敷地全体",-150,420,18,4,52,3300,2150,2,'whole'],
  all:['全域',-458,-307,0,25,45,2220,1710,2,'all'],
  five:['5・6号機',-836,88,0,15,44,558,426,2,'base'],
  north:['専用港北端',-880,-10,0,4,59,816,560,2,'northEnd'],
@@ -208,12 +210,12 @@ for(const [z,y1,y2] of [[-876,0,-12],[-541,-12,-26]]){
  dims.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(pts.map(p=>new T.Vector3(...p))),new T.LineBasicMaterial({color:0xe2faf6})))
 }
 let current,chosen,yaw,el,focus,w,h,span,zoom=1;
-function pin(id,name,x,y,z,show,g){let b=document.createElement('button');b.textContent=name;b.className='pin';b.dataset.s=g;b.onclick=()=>select(id);$('labels').append(b);marks.push({b,id,p:new T.Vector3(x,y,z),show:show.split(' '),g})}
-pin('outlet','海底放水口',-811,-9,-1030,'all end section','route');
+function pin(id,name,x,y,z,show,g){let b=document.createElement('button');b.textContent=name;b.className='pin';b.dataset.s=g;b.onclick=()=>{if(current==='whole')siteShow(info[id][0],info[id][1]);else select(id)};$('labels').append(b);marks.push({b,id,p:new T.Vector3(x,y,z),show:show.split(' '),g})}
+pin('outlet','海底放水口',-811,-9,-1030,'all end section whole','route');
 pin('shaft','放水立坑',sx,6,sz,'all site section five','route');
-pin('mouth','港口',-233,0,-615,'all port','port');
-pin('old','1〜4号機',22,32,93,'all port','above');
-pin('base','5・6号機',-886,6,128,'all port','below');
+pin('mouth','港口',-233,0,-615,'all port whole','port');
+pin('old','1〜4号機',22,32,93,'all port whole','above');
+pin('base','5・6号機',-886,6,128,'all port whole','below');
 pin('tube','放水トンネル　約1 km',sx,-26,-528,'all section','route');
 pin('north','北防波堤',-373,5,-380,'all port','port');
 pin('south','南防波堤',85,5,-393,'all port','port');
@@ -251,14 +253,14 @@ function select(id){
 }
 function go(key){
  current=key;if(key==='budget'&&window.paintStudy)window.resetStudyFocus?.();let [name,x,z,y,a,b,W,H,v,id]=views[key];focus=new T.Vector3(x,y,z);yaw=a*rad;el=b*rad;zoom=1;
- $('vertical').value=v;$('fade').value=key==='section'?0:key==='land'?7:key==='budget'?82:key==='mono'?49:key==='quay'?72:key==='gw'?91:key==='five'||key==='end'?79:key==='all'?66:47;
+ $('vertical').value=v;$('fade').value=key==='section'?0:key==='land'?7:key==='budget'?82:key==='mono'?49:key==='quay'?72:key==='gw'?91:key==='five'||key==='end'?79:key==='all'?66:key==='whole'?0:47;
  for(let [g,s] of Object.entries(switches)){
  s.checked=!((key==='five'||key==='land')&&g==='above'||key==='land'&&['route','below'].includes(g)||key==='quay'&&['above','route'].includes(g)||key==='budget'&&['route','below'].includes(g)||key==='mono'&&['above','route','below'].includes(g)||key==='gw'&&['above','below','route'].includes(g)||key==='section'&&['above','below'].includes(g));s.disabled=key==='section'&&['above','below'].includes(g);
  }
  $('fade').disabled=key==='section';$('topView').disabled=key==='section';$('north').hidden=key==='section';$('north').style.display=key==='section'?'none':'grid';
  for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.key===key);
  document.querySelector('.row span').textContent=key==='section'?'陸側 → 沖合　｜　ドラッグで移動・スクロールで拡大':'ドラッグで回転・右ドラッグで移動・スクロールで拡大';
- $('gPanel').hidden=key!=='budget';$('mPanel').hidden=key!=='mono';$('northPanel').hidden=key!=='gw';$('qPanel').hidden=key!=='quay';$('ordinary').hidden=$('legend').hidden=['gw','quay','mono','budget'].includes(key);select(id);if(key==='budget')window.gwRefresh();if(key==='mono')mUpdate();if(key==='quay')qUpdate()
+ $('gPanel').hidden=key!=='budget';$('mPanel').hidden=key!=='mono';$('northPanel').hidden=key!=='gw';$('qPanel').hidden=key!=='quay';$('ordinary').hidden=$('legend').hidden=['gw','quay','mono','budget','whole'].includes(key);$('sPanel').hidden=key!=='whole';select(id);if(key==='whole'){$('sGroup').value='';siteFill();siteReset()}if(key==='budget')window.gwRefresh();if(key==='mono')mUpdate();if(key==='quay')qUpdate()
 }
 function draw(){
  if(!w||!h||!current)return;
@@ -270,6 +272,7 @@ function draw(){
  $('ratio').textContent=v+'倍';$('pct').textContent=isCut?'固定':$('fade').value+'%';
  world.scale.y=v;
  for(let [k,g] of Object.entries(layers))g.visible=switches[k].checked&&(!isCut||k==='route');
+ siteDraw();
  for(let o of layers.route.children){
  const {id,bore}=o.userData;
  o.visible=!isCut||(!['pump','intake','mix'].includes(id)&&o!==halo);
@@ -289,9 +292,9 @@ dims.visible=isCut&&switches.names.checked&&switches.terrain.checked&&switches.r
  $('line').style.width=step*w/span+'px';$('meters').textContent='約 '+step+' m';
  let used=[[w-62,0,w,164],[0,0,68,70]];
  for(let m of marks){
- let b=m.b;b.hidden=true;if(!switches.names.checked||!m.show.includes(current)||(!isCut&&!(layers[m.g].visible||(['u5','u6'].includes(m.id)&&layers.below.visible)))||(isCut&&!switches[m.g].checked))continue;
+ let b=m.b;b.hidden=true;if(!switches.names.checked||!m.show.includes(current)||(m.vis&&!m.vis())||(!isCut&&!(layers[m.g].visible||(['u5','u6'].includes(m.id)&&layers.below.visible)))||(isCut&&!switches[m.g].checked))continue;
  let t=m.p.clone();if(!layers.above.visible&&['u5','u6'].includes(m.id))t.y=10;t.y*=v;t.project(cam);let x=(1+t.x)*w/2,y=(1-t.y)*h/2;if(x<0||x>w||y<0||y>h)continue;
- b.hidden=false;let width=b.offsetWidth,height=b.offsetHeight,ok=false;
+ if(current==='budget'||!m.size||m.text!==b.textContent){b.hidden=false;m.text=b.textContent;m.size=[b.offsetWidth,b.offsetHeight]}let [width,height]=m.size,ok=false;
  x=Math.min(w-width/2-4,Math.max(width/2+4,x));
  for(let s of (current==='budget'?[10,40,70,100,130,160,190]:[10,37,64,91])){
  if(w<600&&m.id==='outlet'&&current==='all'){x=Math.min(w-70-width/2,x)}
@@ -322,13 +325,14 @@ can.onpointermove=e=>{
 };
 can.onpointercancel=e=>pointers.delete(e.pointerId);
 can.onpointerup=e=>{
- pointers.delete(e.pointerId);if(drag)return;let b=can.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)*2/w-1,y:1-(e.clientY-b.top)*2/h},cam);
+ pointers.delete(e.pointerId);if(drag)return;let b=can.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)*2/w-1,y:1-(e.clientY-b.top)*2/h},cam);if(sitePick(e.clientX-b.left,e.clientY-b.top))return;
  let hit=ray.intersectObjects(targets,false).find(i=>i.object.visible&&i.object.parent.visible);if(hit&&hit.object.userData.routeKey){window.gwPick(hit.object.userData.routeKey)}else if(hit&&hit.object.userData.mono!=null){mPick(hit.object.userData.mono)}else if(hit&&hit.object.userData.quay!=null){qActive=hit.object.userData.quay;qUpdate()}else if(hit&&hit.object.userData.pit!=null){pitIndex=hit.object.userData.pit;recalc()}else if(hit)select(hit.object.userData.id)
 };
 /*NORTH_MODEL*/
 /*QUAY_JS*/
 /*MONO_JS*/
 /*GW_SCRIPT*/
-function resize(){w=stage.clientWidth;h=stage.clientHeight;renderer.setSize(w,h);draw()}
+/*SITE_JS*/
+function resize(){w=stage.clientWidth;h=stage.clientHeight;for(const m of marks)m.size=null;renderer.setSize(w,h);draw()}
 new ResizeObserver(resize).observe(stage);resize();const budgetDeepLink=location.hash.slice(1);go(['sea','branch'].includes(budgetDeepLink)?'budget':Object.hasOwn(views,budgetDeepLink)?budgetDeepLink:'all');if(['sea','branch'].includes(budgetDeepLink))window.gwStudy(budgetDeepLink);
 </script></html>

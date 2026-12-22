@@ -31,6 +31,7 @@ def verify(dest):
         assert 'file:///' not in text and 'C:\\Users' not in text,name
     wide=(dest/'Fukushima-Coast-3D.html').read_text(encoding='utf8')
     assert all(token in wide for token in ('id="gBranchDate"', 'id="gReturned"', 'window.gwStudy', 'noindex, nofollow'))
+    assert 'id="sGroup"' in wide and '/*SITE_' not in wide and '排水路｜K排水路 排水口' in wide
     assert 'file:///' not in wide and 'C:\\Users' not in wide
     for filename in ('gw-346','gw-reentry','gw-reentry-check','H3-known-check'):
         with (dest/(filename+'.csv')).open(encoding='utf-8-sig',newline='') as f:
