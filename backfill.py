@@ -951,13 +951,74 @@ def _drain_val(tok):
     return float(f"{v:.3g}")
 
 
+def drain_sample_kind(plan, name):
+    """排水路CSVの1行の扱い: 'routine'（定例の採水） / 'survey'（調査目的の採水） / None（使わない）"""
+    t = re.sub(r"\s", "", U.nfkc(plan) + "|" + U.nfkc(name))
+    if re.search(r"フィルタ|ろ液|PSF", t):      # ろ過後の一部だけの値・モニタ比較用の採水
+        return None
+    return "survey" if "排水路水水質調査" in t else "routine"
+
+
+def _agree(a, b):
+    """丸めの違い（週次資料は有効2桁）を除いて同じ値か"""
+    fa, fb = str(a).replace(" ", ""), str(b).replace(" ", "")
+    if fa.startswith("<") != fb.startswith("<"):
+        return False
+    x, y = float(fa.lstrip("<")), float(fb.lstrip("<"))
+    return abs(x - y) <= max(0.06 * max(x, y), 0.0501 if max(x, y) < 1 else 0)
+
+
+def drain_weekly():
+    """週次の確定値（fetch_drain_flow.py の結果） → {(date, drain): {nuc: val}}"""
+    best = {}
+    for p in (U.CACHE / "parsed_drain_flow.json", U.CACHE.parent / "data" / "parsed_drain_flow.json"):
+        try:
+            obj = _json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if obj.get("updated_at", "") > best.get("updated_at", ""):
+            best = obj
+    out = {}
+    for drain, days in best.get("records", {}).items():
+        for d, r in days.items():
+            rec = {n: r[i] for i, n in ((1, "Cs-134"), (2, "Cs-137"), (3, "全β"), (4, "H-3")) if r[i] is not None}
+            if rec:
+                out[dt.date.fromisoformat(d), drain] = {
+                    n: "< " + v.lstrip("< ") if isinstance(v, str) else v for n, v in rec.items()}
+    return out
+
+
+def pick_drain(samples, weekly=None):
+    """同じ日・同じ排水路の採水 [(kind, 計画名, 時刻, {nuc: val})] から代表値を選ぶ。
+
+    定例が1つならその値。複数あって値が違うときは、週次の確定値と一致するもの、
+    無ければ確定値そのもの、確定値も無ければ定例計画の最も早い採水を採る。
+    → (定例の値, 調査だけの値)
+    """
+    def order(s):
+        m = re.match(r"(\d{1,2}):(\d{2})", U.nfkc(s[2]))
+        return ("水質汚濁" in U.nfkc(s[1]), int(m[1]) * 60 + int(m[2]) if m else 9999)
+    weekly, res = weekly or {}, {"routine": {}, "survey": {}}
+    for kind in res:
+        group = sorted((s for s in samples if s[0] == kind), key=order)
+        for nuc in NUCS:
+            c = [s[3][nuc] for s in group if s[3].get(nuc) is not None]
+            if not c:
+                continue
+            v = c[0]
+            if kind == "routine" and nuc in weekly and any(x != v for x in c):
+                v = next((x for x in c if _agree(x, weekly[nuc])), weekly[nuc])
+            res[kind][nuc] = v
+    return res["routine"], res["survey"]
+
+
 def _csv_date(s):
     m = re.match(r"(\d{4})/(\d{1,2})/(\d{1,2})", s.strip())
     return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
 
 
 def drain_csv_records(since):
-    """東電「IX．排水路・河川」の年度別CSV → {(date, drain): {nuc: val}}"""
+    """東電「IX．排水路・河川」の年度別CSV → {(date, drain): {nuc: val}}（定例の採水。調査だけの日は調査の値）"""
     import csv
     import io
     today = dt.date.today()
@@ -997,6 +1058,7 @@ def drain_csv_records(since):
         h = rows[0]
         iname, idate = h.index("試料名称"), h.index("試料採取日")
         itime = h.index("試料採取時間") if "試料採取時間" in h else None
+        iplan = h.index("分析計画名称") if "分析計画名称" in h else None
         cols = {nuc: [h.index(a + "_結果") for a in al if a + "_結果" in h] for nuc, al in NUC_ALIAS.items()}
         for r in rows[1:]:
             if len(r) <= idate:
@@ -1004,6 +1066,10 @@ def drain_csv_records(since):
             drain = drain_of(r[iname])
             d = _csv_date(r[idate])
             if not drain or not d or d < since:
+                continue
+            plan_name = r[iplan] if iplan is not None else ""
+            kind = drain_sample_kind(plan_name, r[iname])
+            if not kind:
                 continue
             vals = {}
             for nuc, idxs in cols.items():
@@ -1015,17 +1081,14 @@ def drain_csv_records(since):
                             break
             if not vals:
                 continue
-            key = (d, drain)
             tm = r[itime] if itime is not None and itime < len(r) else ""
-            cur = recs.get(key)
-            if cur is None or tm < cur[0]:          # 1日に複数回あれば朝いちばんの採取を採用
-                merged = dict(cur[1]) if cur else {}
-                merged.update(vals)
-                recs[key] = (tm, merged)
-            else:
-                for k, v in vals.items():
-                    cur[1].setdefault(k, v)
-    return {k: v[1] for k, v in recs.items()}
+            recs.setdefault((d, drain), []).append((kind, plan_name, tm, vals))
+    weekly = drain_weekly()
+    out = {}
+    for key, samples in recs.items():
+        routine, survey = pick_drain(samples, weekly.get(key))
+        out[key] = {**survey, **routine}
+    return out
 
 
 def parse_drain_pdf(path, pub):
@@ -1059,7 +1122,8 @@ def parse_drain_pdf(path, pub):
                         break
                     for nuc in NUCS:
                         if l2.startswith(nuc):
-                            toks = re.findall(r"ND\([\d.]+\)|分析中|解析中|[\d.]+(?:E[+\-]?\d+)?|[-－−]", l2[len(nuc):].split(")", 1)[-1] if "年)" in l2 else l2[len(nuc):])
+                            l2 = re.sub(r"(?<=[\d.)])[※*]\d*", "", l2)   # 「10※」→「10」。単独の「※1」は値なし
+                            toks = re.findall(r"ND\([\d.]+\)|分析中|解析中|[※*]\s*\d*|[\d.]+(?:E[+\-]?\d+)?|[-－−]", l2[len(nuc):].split(")", 1)[-1] if "年)" in l2 else l2[len(nuc):])
                             if len(toks) == len(dates):
                                 vals[nuc] = toks
                 for j, d in enumerate(dates):
@@ -1075,6 +1139,12 @@ def pdfplumber_open(path):
     return pdfplumber.open(path)
 
 
+def _footnote_only(rec):
+    """注記番号（※1 採取中止 など）を濃度と読み違えた旧キャッシュの行（全核種が同じ 1・2・3）"""
+    v = list(rec.values())
+    return len(v) >= 2 and len(set(map(str, v))) == 1 and v[0] in (1.0, 2.0, 3.0)
+
+
 def drain_pdf_records(start=dt.date(2017, 1, 25), end=dt.date(2019, 11, 15)):
     """日次PDFの時代（CSVが無い期間: 2017/1～2019/11）をまとめて取得。結果は cache/drain_pdf_all.json に保存"""
     from concurrent.futures import ThreadPoolExecutor
@@ -1087,7 +1157,7 @@ def drain_pdf_records(start=dt.date(2017, 1, 25), end=dt.date(2019, 11, 15)):
     recs = {}
     if f.exists():
         data = _json.loads(f.read_text(encoding="utf-8"))
-        recs = {(dt.date.fromisoformat(d), k): v for d, k, v in data}
+        recs = {(dt.date.fromisoformat(d), k): v for d, k, v in data if not _footnote_only(v)}
         max_d = max((d for d, _ in recs), default=start)
         if max_d >= dt.date(2019, 10, 31):
             return recs
@@ -1183,7 +1253,8 @@ def update_drain(plan):
     today = dt.date.today()
     if sec not in plan.wb.sheetnames:
         recs = drain_pdf_records()
-        recs.update(drain_csv_records(dt.date(2015, 4, 1)))   # CSVがある期間はCSVを優先
+        for key, v in drain_csv_records(dt.date(2015, 4, 1)).items():   # CSVがある期間はCSVを優先
+            recs.setdefault(key, {}).update(v)
         dates = sorted({d for d, _ in recs})
         plan.add_sheet(sec)
         ncol = len(DRAINS) * len(NUCS)

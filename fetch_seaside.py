@@ -515,6 +515,7 @@ def load_baseline() -> dict:
 
 def fill_drain_from_baseline(compact: dict, base: dict) -> int:
     """今回の原表に無い排水路の採取日を保存版から補う（過年度CSVを取得できない環境で履歴が欠けるのを防ぐ）"""
+    import backfill as B
     added = 0
     for sid, old in base.items():
         rows = old.get("media", {}).get("drain")
@@ -523,7 +524,8 @@ def fill_drain_from_baseline(compact: dict, base: dict) -> int:
         obj = compact.setdefault(sid, {k: old[k] for k in ("id", "label", "group")} | {"media": {}})
         cur = obj["media"].setdefault("drain", [])
         have = {r[0] for r in cur}
-        extra = [r for r in rows if r[0] not in have]
+        extra = [r for r in rows if r[0] not in have
+                 and not B._footnote_only({i: v for i, v in enumerate(r[1:5]) if v is not None})]  # 誤読の行は戻さない
         if extra:
             cur.extend(extra)
             cur.sort(key=lambda r: r[0])
@@ -563,7 +565,10 @@ def add_drainage_stations(stations: dict, cur_drain_csvs: list[Path] | None = No
         pdf_cache = TOOL_DIR / "data" / "drain_pdf_all.json"
     if pdf_cache.exists():
         for d_s, dr, vmap in json.loads(pdf_cache.read_text(encoding="utf-8")):
-            recs[(d_s, dr)] = dict(vmap)
+            if not B._footnote_only(vmap):
+                recs[(d_s, dr)] = dict(vmap)
+    pdf_days = {d for d, _ in recs}
+    samples = defaultdict(list)
 
     drain_csv_files = list(sorted(CACHE_DIR.glob("*daily_analysis*.csv"))) + list(cur_drain_csvs or sorted(DRAIN_CUR_DIR.glob("*.csv")))
     for p in drain_csv_files:
@@ -579,13 +584,17 @@ def add_drainage_stations(stations: dict, cur_drain_csvs: list[Path] | None = No
             continue
         h = rows[0]
         iname, idate = h.index("試料名称"), h.index("試料採取日")
+        itime = h.index("試料採取時間") if "試料採取時間" in h else None
+        iplan = h.index("分析計画名称") if "分析計画名称" in h else None
         cols = {nuc: [h.index(a + "_結果") for a in al if a + "_結果" in h] for nuc, al in B.NUC_ALIAS.items()}
         for r in rows[1:]:
             if len(r) <= idate:
                 continue
             dr = B.drain_of(r[iname])
             d = parse_csv_date(r[idate])
-            if not dr or not d:
+            plan_name = r[iplan] if iplan is not None else ""
+            kind = B.drain_sample_kind(plan_name, r[iname]) if dr else None
+            if not dr or not d or not kind:
                 continue
             vals = {}
             for nuc, idxs in cols.items():
@@ -596,7 +605,19 @@ def add_drainage_stations(stations: dict, cur_drain_csvs: list[Path] | None = No
                             vals[nuc] = v
                             break
             if vals:
-                recs.setdefault((d, dr), {}).update(vals)
+                tm = r[itime] if itime is not None and itime < len(r) else ""
+                samples[(d, dr)].append((kind, plan_name, tm, vals))
+
+    # 定例の採水 ＞ 日次PDF ＞ 週次の確定値（日次PDFの期間だけ） ＞ 調査目的の採水
+    weekly = {(d.isoformat(), dr): v for (d, dr), v in B.drain_weekly().items()}
+    for key, ss in samples.items():
+        routine, survey = B.pick_drain(ss, weekly.get(key))
+        recs[key] = {**survey, **recs.get(key, {}), **routine}
+    if pdf_days:
+        lo, hi = min(pdf_days), max(pdf_days)
+        for key, v in weekly.items():
+            if lo <= key[0] <= hi and key[1] in drain_id_map:
+                recs[key] = {**v, **recs.get(key, {})}
 
     for (d_s, dr), vmap in recs.items():
         if dr not in drain_id_map:
@@ -729,7 +750,7 @@ def main():
     if not hist_2tb_p.exists():
         hist_2tb_p = TOOL_DIR / "data" / "parsed_2tb_history.json"
     hist_2tb_sig = hist_2tb_p.stat().st_size if hist_2tb_p.exists() else 0
-    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v6"
+    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v7"
     if OUT_JSON.exists():
         try:
             old_meta = json.loads(OUT_JSON.read_text(encoding="utf-8"))
