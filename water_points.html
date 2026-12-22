@@ -69,8 +69,11 @@ function draw(){
  let l=Date.parse(lo)||Math.min(...dates),h=Date.parse(hi)||Math.max(...dates);if(h<=l){l-=86400000;h+=86400000}
  let a=Math.min(...vs),b=Math.max(...vs);if(log){a=Math.floor(a);b=Math.ceil(b)}if(a===b){a-=.5;b+=.5}
  const X=t=>82+770*(t-l)/(h-l),Y=v=>268-245*(v-a)/(b-a),text=(x,y,v,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="#475569" font-size="12">'+v+'</text>';
- let svg='';
- for(let i=0;i<=5;i++){const v=a+(b-a)*i/5,t=l+(h-l)*i/5;svg+='<path stroke="#e2e8f0" d="M82 '+Y(v)+'H852"/>'+text(74,Y(v)+4,log?(10**v).toPrecision(2):Number(v.toPrecision(4)),'end')+text(X(t),295,new Date(t).toISOString().slice(0,10))}
+ const big=n=>n<0?(10**n).toFixed(-n):n<4?(10**n).toLocaleString():n<8?(10**(n-4)).toLocaleString()+'万':(10**(n-8)).toLocaleString()+'億',step=Math.ceil((b-a)/7);
+ let svg=text(8,12,unit,'start');
+ const ticks=log?Array.from({length:Math.floor((b-a)/step)+1},(_,i)=>a+i*step):[0,1,2,3,4,5].map(i=>a+(b-a)*i/5);
+ for(const v of ticks)svg+='<path stroke="#e2e8f0" d="M82 '+Y(v)+'H852"/>'+text(74,Y(v)+4,log?big(v):Number(v.toPrecision(4)).toLocaleString(),'end');
+ for(let i=0;i<=5;i++){const t=l+(h-l)*i/5;svg+=text(X(t),295,new Date(t).toISOString().slice(0,10))}
  const last={};valid.forEach(([d,j,v],i)=>{const x=X(dates[i]),y=Y(vs[i]),nd=typeof v==='string',p=last[j],c=colors[j];
  if(!nd&&p&&p[2]-dates[i]<(mode===1?48:10)*86400000)svg+='<path stroke="'+c+'" opacity=".57" d="M'+p[0]+' '+p[1]+'L'+x+' '+y+'"/>';
  last[j]=nd?null:[x,y,dates[i]];

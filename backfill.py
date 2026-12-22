@@ -1017,6 +1017,18 @@ def _csv_date(s):
     return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
 
 
+# 東電CSVの桁違いを、同じ試料を載せた公表PDFの値に直す: (日, 排水路, 核種) -> (CSVの値, PDFの値)
+DRAIN_CSV_FIXES = {
+    # https://www.tepco.co.jp/nu/fukushima-np/f1/smp/2015/images/drainage_150508-j.pdf 2ページ（CSVは 1.75E+04）
+    ("2015-04-23", "A排水路", "全β"): (17500.0, 17.0),
+}
+
+
+def fix_drain_value(day, drain, nuc, v):
+    wrong, right = DRAIN_CSV_FIXES.get((str(day), drain, nuc), (None, None))
+    return right if wrong is not None and v == wrong else v
+
+
 def drain_csv_records(since):
     """東電「IX．排水路・河川」の年度別CSV → {(date, drain): {nuc: val}}（定例の採水。調査だけの日は調査の値）"""
     import csv
@@ -1077,7 +1089,7 @@ def drain_csv_records(since):
                     if i < len(r):
                         v = _drain_val(r[i])
                         if v is not None:
-                            vals[nuc] = v
+                            vals[nuc] = fix_drain_value(d, drain, nuc, v)
                             break
             if not vals:
                 continue
@@ -1261,7 +1273,7 @@ def update_drain(plan):
         mc = DR_MCOL
         head1 = [f"構内排水路 排水口の放射能濃度（日毎, Bq/L）"] + [None] * ncol + [None, "月平均（Bq/L, 検出値のみの平均）"]
         head2 = ["流量・排出量（Bq）は東京電力が公表していないため濃度のみ（2017～18年の資料でも流量欄は「解析中」のまま）。"
-                 "「< x」は検出限界未満。2015年4月下旬～8月下旬は欠落あり（東電CSVに無い）。2015/4/23 A排水路の全β 17,500 は東電CSVの値のまま（同日のCs-137は7.42）。"
+                 "「< x」は検出限界未満。2015年4月下旬～8月下旬は欠落あり（東電CSVに無い）。2015/4/23 A排水路の全βは、東電CSVでは17,500だが、当時の公表PDF（2015/4/28、5/8、5/12）に合わせて17とした。"
                  "出典: 東京電力「IX．排水路・河川」CSV、2017/1～2019/11 は「福島第一原子力発電所構内排水路分析結果」PDF。"]
         head3 = ["採取日"]
         head4 = [None]

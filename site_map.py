@@ -3,6 +3,7 @@ import json,re
 from pathlib import Path
 from fetch_water_points import read_cache
 from underground import bypass
+import geology
 ROOT=Path(__file__).resolve().parent
 NUCLIDES=('Cs-137','全β','Sr-90','H-3')
 def month(d):return (int(d[:4])-2011)*12+int(d[5:7])-1
@@ -41,7 +42,7 @@ def inject(html,model,sea):
     pins=(ROOT/'site_pins.js').read_text(encoding='utf-8-sig')
     start,end=pins.index('const root='),pins.index('window.samplingSites=M;')
     slim=[{k:o.get(k) for k in ('layer','title','label','unit','parts')} for o in model]
-    site=json.loads((ROOT/'site-map.json').read_text(encoding='utf8'));site['bypass']=bypass(site['wells'])
+    site=json.loads((ROOT/'site-map.json').read_text(encoding='utf8'));site['bypass']=bypass(site['wells']);site['geology']=geology.data()
     js=(ROOT/'site-map.js').read_text(encoding='utf8')
     for tag,text in (('/*SITE_DATA*/null',dump(site)),('/*SITE_SERIES*/{}',dump(series(sea))),('/*SITE_MODEL*/[]',dump(slim)),('/*SITE_PINS*/',pins[start:end]+'samplingSites.push(...M);')):
         assert js.count(tag)==1,tag

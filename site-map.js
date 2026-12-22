@@ -7,9 +7,19 @@ const samplingSites=[];
 /*SITE_PINS*/
 for(const p of samplingSites)sitePointList.push({group:p.group,name:p.name,x:p.xyz[0],z:p.xyz[2],keys:p.keys.filter(k=>siteSeries[k]),desc:p.desc,url:p.url});
 }
+const geoUnits={
+ terrace:['段丘堆積物',0xe9a36a,'高台の表層をつくる砂や礫などの層です。水を通しやすく、下の中粒砂岩層とともに雨水がしみ込む経路になります。','通しやすい（約3×10⁻⁵）'],
+ sand:['中粒砂岩層',0xf0d84a,'富岡層T3の上部。水を通しやすく、地下水面をもつ層です。色の範囲には建屋の地下部分と埋戻し土が含まれます。','通しやすい（約3×10⁻⁵）'],
+ alt:['互層部',0x3fae6a,'砂岩と泥岩が交互に重なる層です。横には通しやすく、縦には通しにくいとされています。東電は、4号機付近では建屋の基礎がこの層に届き、上の砂岩層と水がつながると説明しています。','横は通しやすい（約1×10⁻⁵）、縦は通しにくい（約1×10⁻⁸）'],
+ fine:['細粒砂岩',0x69a9ea,'泥質部に挟まる薄い砂岩です。上下を泥質部に挟まれ、圧力のかかった地下水をもちます。','通しやすい（約2×10⁻⁵）'],
+ coarse:['粗粒砂岩',0xd9702b,'細粒砂岩の下にある、さらに薄い砂岩です。厚さは図の線の間隔を読んだ概略です。','通しやすい（約2×10⁻⁵）'],
+ mud:['泥質部',0xa9bd96,'水を通しにくい層です。上下の砂の層を隔てています。間に挟まる薄いレンズは省略しました。','通しにくい（約1×10⁻⁸）'],
+ t2:['富岡層 T2',0x6f8f3c,'泥質部の下に続く、厚さ約100 mとされる地層です。南北断面では、元の図の範囲より深いため描いていません。','中間（約8×10⁻⁷）']
+};
 const siteGround=new T.Group(),siteSea=new T.Group();world.add(siteGround,siteSea);
-const siteUnder=['サブドレン','ドレン・ウェル','地下水バイパス揚水井'];let siteWall,siteChosen=null,siteDots,sitePaintZone=()=>{};
-const siteLayers=['sTank','sBuild','sWaste','sDrain','sPoint','sLine','uBypass'];
+const siteUnder=['サブドレン','ドレン・ウェル','地下水バイパス揚水井'];const seaHoles=[],geoFace=()=>el>.03?'o':Math.abs(yaw-Math.PI/2)<.03?'a':Math.abs(yaw-Math.PI)<.03?'b':'o';
+let siteWall,siteChosen=null,siteDots,sitePaintZone=()=>{};
+const siteLayers=['sTank','sBuild','sWaste','sDrain','sPoint','sLine','uBypass','uGeo','uBase'];
 let siteHeightGrid;
 const siteHeight=(()=>{
  const [x0,x1,z0,z1,s]=siteData.grid,n=(x1-x0)/s+1,m=(z1-z0)/s+1,H=siteData.dem.map((v,k)=>{
@@ -104,6 +114,33 @@ const siteHeight=(()=>{
  for(const [k,x,z,name] of [['bypass',55,372,'地下水バイパス揚水井'],['bypass',50,656,'一時貯留タンク'],['bypass',439.2,72.8,'バイパス放水口'],['sub',-216,157,'山側サブドレン'],['sub',37.7,60.5,'海側サブドレン']]){sitePin(name,x,siteHeight(x,z)+3,z,k==='sub'?'uSub':'uBypass',()=>siteShow(say(k).t,say(k).d),1,()=>current==='under');marks.find(m=>m.b.textContent===name).show=['under']}
  siteWall=mesh('uIce',ribbon([...new Map(layers.uIce.children.filter(o=>o.scale.x>1&&o.scale.y<1&&o.position.y>5).map(o=>[o.uuid,[[-1,0],[1,0]].map(([s])=>[o.position.x+s*Math.cos(o.rotation.y)*o.scale.x/2,o.position.z-s*Math.sin(o.rotation.y)*o.scale.x/2])])).values()],6,2),flat(0x7ea6ff,.95,true),say('ice'),20);
 }
+// geological sections, offshore borings and the estimated lower face of the sandstone (geology.py)
+{
+ const G=siteData.geology,put=(layer,g,color,opacity,site,order=0)=>{const o=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:T.DoubleSide,depthWrite:opacity===1}));o.userData.site=site;o.renderOrder=order;layers[layer].add(o);return o};
+ const info=k=>({t:geoUnits[k][0],d:geoUnits[k][2]});
+ for(const s of [G.a,G.b]){
+  const tri={},line=[],rows=s.pts.map(p=>{let y=siteHeight(p[0],p[1]);if(y<=-3.9)y=-6;const v=[y];for(const q of p.slice(2))v.push(Math.min(v.at(-1),q===null?v.at(-1):q));if(p[10]===null)v[9]=s.low;v.push(s.low);return v});
+  for(let i=1;i<rows.length;i++){
+   const [x,z]=s.pts[i-1],[u,w]=s.pts[i],P=rows[i-1],Q=rows[i];line.push(x,P[0]+.1,z,u,Q[0]+.1,w);
+   ['terrace','sand','mud','alt','mud','fine','mud','coarse','mud','t2'].forEach((k,j)=>{if(P[j]-P[j+1]>.01||Q[j]-Q[j+1]>.01)(tri[k]??=[]).push(x,P[j],z,x,P[j+1],z,u,Q[j+1],w,x,P[j],z,u,Q[j+1],w,u,Q[j],w)})
+  }
+  for(const [k,t] of Object.entries(tri)){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(t,3));put('uGeo',g,geoUnits[k][1],1,info(k))}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(line,3));layers.uGeo.add(new T.LineSegments(g,new T.LineBasicMaterial({color:0xffffff})))
+ }
+ G.offshore.forEach(([name,top,low],i)=>{const f=[1,.7,.4][i],o=put('uGeo',cyl,0xffffff,1,{t:'海底ボーリング '+name,d:'2022年の調査。海底面は T.P.'+top.toFixed(1)+' m、掘った深さは T.P.'+low.toFixed(1)+' mまで。薄い堆積物の下に、泥岩と砂岩の互層が続くと報告されています。平面の位置は放水トンネルの線上に置いた概略です。'});seaHoles.push(o);o.position.set(-811,(top+low)/2,-30-1000*f);o.scale.set(9,top-low,9)});
+ const {x0,z0,d,n,m,y}=G.base,pos=y.flatMap((v,k)=>[x0+k%n*d,v,z0+Math.floor(k/n)*d]),idx=[];for(let k=n;k<n*m;k++)if(k%n)idx.push(k-n-1,k-1,k,k-n-1,k,k-n);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);
+ put('uBase',g,0xffe45c,.38,{t:'中粒砂岩層の下面（推定）',d:'2本の断面の深さを縦横に延ばした推定の面です。断面から離れるほど不確かで、実測の等高線ではありません。'},-1);   // before the terrain, which writes depth
+ // labels per viewing direction: '' = oblique, 'a' / 'b' = straight at one section
+ const label=(name,x,y,z,faces,act)=>{sitePin(name,x,y,z,'uGeo',act,0,()=>faces.includes(geoFace())&&(w>600||!name.startsWith('T.P.')||y%40===0));marks.find(q=>q.id==='-'&&q.g==='uGeo'&&q.p.x===x&&q.p.y===y&&q.p.z===z).show=['geo']};
+ for(const [k,x,y,z,f] of [['terrace',-20,31,700,'oa'],['sand',-20,12,420,'oa'],['alt',-20,8,620,'oa'],['mud',-20,-22,560,'oa'],['t2',-20,-50,420,'oa'],['terrace',-595,28,100,'b'],['sand',-420,3,100,'b'],['alt',-420,-9.5,100,'b'],['mud',-420,-26,100,'b']])label(geoUnits[k][0],x,y,z,f,()=>siteShow(info(k).t,info(k).d));
+ label('海底ボーリング',-811,-8,-430,'o',()=>siteShow('海底ボーリング','白い3本の柱です。2022年に、放水口に向かう沖合約400 m・700 m・1,000 mで行われた調査の海底面と掘った深さを示します。'));
+ for(const y of [40,20,0,-20,-40]){const t='T.P. '+(y<0?'−'+-y:y)+' m',f=()=>siteShow('高さの目盛り','T.P. は東京湾平均海面を基準にした高さです。0 mがおよその海面です。');label(t,-20,y,1500,'a',f);if(y>-40)label(t,820,y,100,'b',f)}
+ for(const [t,x,y,z,f] of [['陸側（西）',-20,52,1400,'a'],['海側（東）',-20,52,-130,'a'],['南',700,52,100,'b'],['北',-1700,52,100,'b']])label(t,x,y,z,f,()=>{});
+ for(const [k,[name,color,,perm]] of Object.entries(geoUnits)){const r=document.createElement('tr'),b=document.createElement('button');r.innerHTML='<td></td><td>'+perm+'</td>';b.style.cssText='padding:2px 7px;font-size:12px;white-space:nowrap';b.innerHTML='<i style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name;b.onclick=()=>siteShow(info(k).t,info(k).d);r.firstChild.append(b);$('geoKey').append(r)}
+ const face=(x,z,a,W,v)=>()=>{go('geo');$('vertical').value=v;focus.set(x,-6,z);yaw=a*rad;el=0;zoom=Math.max(.52,Math.max(views.geo[6],views.geo[7]*w/h)/W);draw()};
+ $('geoA').onclick=face(-20,660,90,1980,6);$('geoB').onclick=face(-475,100,180,2950,10);$('geoC').onclick=()=>go('geo')
+}
 function sitePin(name,x,y,z,g,act,rank=1,vis){
  pin('whole',name,x,y,z,g==='sPoint'?'whole under':'whole',g);const m=marks.pop();m.b.onclick=act;m.rank=rank;m.vis=vis;m.id='-';
  const at=marks.findIndex(k=>k.rank>rank);at<0?marks.push(m):marks.splice(at,0,m)
@@ -135,14 +172,14 @@ for(const p of sitePointList){
  $('sGroup').onchange=()=>{siteFill();const a=siteVisible();if($('sGroup').value){const X=a.map(p=>p.x),Z=a.map(p=>p.z),x=(Math.min(...X)+Math.max(...X))/2,z=(Math.min(...Z)+Math.max(...Z))/2;siteFocus(x,z,Math.max(260,(Math.max(...X)-Math.min(...X))*1.25,(Math.max(...Z)-Math.min(...Z))*1.4*w/h))}else go(current)};
  $('sPoint').onchange=()=>{const p=sitePointList[+$('sPoint').value];if(p&&$('sPoint').value!==''){siteFocus(p.x,p.z,420);sitePointShow(p)}};siteFill()
 }
-function siteVisible(){const g=$('sGroup').value;return sitePointList.filter(p=>g?p.group===g:current!=='under'||siteUnder.includes(p.group))}
+function siteVisible(){const g=$('sGroup').value;return sitePointList.filter(p=>g?p.group===g:!['under','geo'].includes(current)||siteUnder.includes(p.group))}
 function siteFill(){
  const a=siteVisible();$('sPoint').replaceChildren(new Option('地点を選ぶ',''));for(const p of a)$('sPoint').add(new Option(p.name+(p.keys.length?'':'（推移なし）'),sitePointList.indexOf(p)));
  siteDots.geometry.setAttribute('position',new T.Float32BufferAttribute(a.flatMap(p=>[p.x,p.y,p.z]),3));siteDots.geometry.setAttribute('color',new T.Float32BufferAttribute(a.flatMap(p=>new T.Color(siteStyle[p.group]||0xffffff).toArray()),3))
 }
 function siteFocus(x,z,width){focus.set(x,Math.max(0,siteHeight(x,z)),z);zoom=Math.max(.52,Math.min(12,Math.max(views[current][6],views[current][7]*w/h)/Math.max(width,240)));draw()}
 function siteShow(title,desc,zone=-1){siteChosen=null;$('sPoint').value='';sitePaintZone(zone);$('sTitle').textContent=title;$('sDesc').textContent=desc;$('sNote').textContent='';$('sChart').replaceChildren();document.querySelector('aside').scrollTop=0;draw()}
-function siteReset(){if(current==='under')siteShow('遮水壁・サブドレン・地下水バイパス','青い壁が陸側遮水壁（凍土壁）、黄と緑の井戸が海側・山側のサブドレン、水色が高台の地下水バイパスです。壁や井戸を選ぶと説明が、丸い点を選ぶと濃度の推移が出ます。壁や井戸の深さは一部が模式値です。');else siteShow('福島第一の敷地全体','タンク、建物、排水路、採水点を1枚に重ねました。丸い点を選ぶと濃度や線量の推移が出ます。タンクや建物を選ぶと概要が出ます。')}
+function siteReset(){if(current==='geo')siteShow('地質断面','建屋付近で交わる東西と南北の2本の断面です。地層は海に向かって約2度下がり、南北にはほぼ水平です。色の付いた層を選ぶと説明が出ます。縦を強調しているので、傾きは実際より急に見えます（倍率は下の「鉛直倍率」で変えられます）。');else if(current==='under')siteShow('遮水壁・サブドレン・地下水バイパス','青い壁が陸側遮水壁（凍土壁）、黄と緑の井戸が海側・山側のサブドレン、水色が高台の地下水バイパスです。壁や井戸を選ぶと説明が、丸い点を選ぶと濃度の推移が出ます。壁や井戸の深さは一部が模式値です。');else siteShow('福島第一の敷地全体','タンク、建物、排水路、採水点を1枚に重ねました。丸い点を選ぶと濃度や線量の推移が出ます。タンクや建物を選ぶと概要が出ます。')}
 function sitePointShow(p){
  siteShow(p.name,p.desc);siteChosen=p;if([...$('sPoint').options].some(o=>o.value===''+sitePointList.indexOf(p)))$('sPoint').value=sitePointList.indexOf(p);
  if(!p.keys.length){$('sNote').textContent='推移データは収録していません。'}else siteChart(p,p.keys[0]);
@@ -158,19 +195,19 @@ function siteChart(p,key,nu){
  const m0=Math.floor(pts[0][0]/12)*12,m1=Math.max(m0+12,Math.ceil((pts.at(-1)[0]+1)/12)*12),X=m=>L+(m-m0)/(m1-m0)*(W-L-14),Y=v=>8+(hi-(log?Math.log10(v):v))/(hi-lo)*(H-B-8);
  let s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;display:block" role="img" aria-label="'+nu+'の推移">';
  const steps=log?Array.from({length:hi-lo+1},(_,i)=>lo+i).filter((v,i)=>(hi-lo<6||i%2===0)):[0,.25,.5,.75,1].map(f=>f*hi0);
- for(const v of steps){const y=log?Y(10**v):Y(v),t=log?(v<4&&v>-3?String(+(10**v).toPrecision(1)):'1e'+v):v.toPrecision(2);s+='<line x1="'+L+'" x2="'+(W-6)+'" y1="'+y+'" y2="'+y+'" stroke="#dce6e5"/><text x="'+(L-4)+'" y="'+(y+3)+'" font-size="9" fill="#577179" text-anchor="end">'+t+'</text>'}
+ for(const v of steps){const y=log?Y(10**v):Y(v),t=log?(v<0?(10**v).toFixed(-v):v<4?(10**v).toLocaleString():v<8?(10**(v-4)).toLocaleString()+'万':(10**(v-8)).toLocaleString()+'億'):v.toPrecision(2);s+='<line x1="'+L+'" x2="'+(W-6)+'" y1="'+y+'" y2="'+y+'" stroke="#dce6e5"/><text x="'+(L-4)+'" y="'+(y+3)+'" font-size="9" fill="#577179" text-anchor="end">'+t+'</text>'}
  const every=Math.max(1,Math.ceil((m1-m0)/12/5));for(let y=0;y<=(m1-m0)/12;y+=every)s+='<text x="'+X(m0+y*12)+'" y="'+(H-6)+'" font-size="9" fill="#577179" text-anchor="middle">'+(2011+m0/12+y)+'</text>';
  if(dose)s+='<polyline fill="none" stroke="#087267" stroke-width="1.6" points="'+pts.map(q=>X(q[0])+','+Y(q[1])).join(' ')+'"/>';
  else for(const q of pts)s+='<circle cx="'+X(q[0]).toFixed(1)+'" cy="'+Y(q[1]).toFixed(1)+'" r="2" '+(q[2]?'fill="white" stroke="#8aa3a6"':'fill="#087267"')+'/>';
  const div=document.createElement('div');div.innerHTML=s+'</svg>';const tip=document.createElement('div');tip.style.cssText='font-size:12px;min-height:19px';box.append(div,tip);
- const unit=dose?'μSv/h':'Bq/L',say=q=>(2011+Math.floor(q[0]/12))+'年'+(q[0]%12+1)+'月　'+(q[2]?'検出限界未満（<'+q[1]+'）':q[1]+' '+unit);
+ const unit=dose?'μSv/h':'Bq/L',say=q=>(2011+Math.floor(q[0]/12))+'年'+(q[0]%12+1)+'月　'+(q[2]?'検出限界未満（<'+q[1]+'）':q[1].toLocaleString('ja-JP',{maximumSignificantDigits:3})+' '+unit);
  tip.textContent='最新　'+say(pts.at(-1));div.onpointermove=e=>{const r=div.getBoundingClientRect(),m=m0+((e.clientX-r.left)/r.width*W-L)/(W-L-14)*(m1-m0);tip.textContent=say(pts.reduce((a,b)=>Math.abs(b[0]-m)<Math.abs(a[0]-m)?b:a))};div.onpointerleave=()=>tip.textContent='最新　'+say(pts.at(-1));
  $('sNote').textContent=dose?'月ごとの平均（月2回の公表値）。':'月ごとの最大値、縦軸は対数。白丸はその月がすべて検出限界未満で、限界値を示します。';
  if(!dose){const a=document.createElement('a');a.href='water.html';a.textContent='全データは水質ページへ';$('sNote').append(' ',a)}
 }
 function siteDraw(){
  const on=siteOn();for(const k of siteLayers){layers[k].visible=on&&switches[k].checked;switches[k].parentElement.style.display=on?'':'none'}
- siteGround.visible=on&&switches.terrain.checked;siteSea.visible=on&&switches.water.checked;for(const k of ['uIce','uSub'])layers[k].visible=switches[k].checked&&(on||layers.below.visible);siteWall.visible=current==='whole';if(on)layers.terrain.visible=layers.water.visible=false
+ siteGround.visible=on&&switches.terrain.checked;siteSea.visible=on&&switches.water.checked;for(const k of ['uIce','uSub'])layers[k].visible=switches[k].checked&&(on||layers.below.visible);siteWall.visible=current==='whole';$('geoBox').hidden=!layers.uGeo.visible;for(const o of seaHoles)o.visible=geoFace()==='o';if(on)layers.terrain.visible=layers.water.visible=false
 }
 function sitePick(px,py){
  if(!siteOn())return false;let best=null,d=12;

@@ -151,6 +151,8 @@ mono:[3,'物揚場排水路と地下水','Fukushima-Coast-3D.html#mono','試算'
 quay:[3,'物揚場と遮水壁外からの寄与','Fukushima-Coast-3D.html#quay','仮説','直接地下流出の比較と、物揚場排水路・海水の検証。'],
 north56:[3,'5・6号機の地下水と港内負荷','Fukushima-Coast-3D.html#gw','仮説','水質原表と地形、揚水条件から北側の寄与を比較。'],
 whole3d:[3,'敷地全体の3D','Fukushima-Coast-3D.html#whole','概略図','タンク・建物・排水路・採水点・線量計を重ね、地点ごとの推移を表示。'],
+under3d:[3,'遮水壁・サブドレン・地下水バイパス','Fukushima-Coast-3D.html#under','概略図','陸側遮水壁の全周、くみ上げ井戸、バイパス配管の位置関係と濃度の推移。'],
+geo3d:[3,'地質断面と地下構造','Fukushima-Coast-3D.html#geo','概略図','東電の東西・南北断面から地層を立体に配置し、水の通しやすさと建屋・遮水壁の深さを比較。'],
  coast:[3,'1〜6号機・専用港の地下構造','Fukushima-Coast-3D.html','概念図','5・6号機の地下部と専用港、希釈設備から沖合の放水口まで。'],
 three:[3,'1〜4号機の地下構造',model,'推定値','建屋、トレンチ、遮水壁、観測孔の位置関係。'],
 map3d:[1,'観測地図の濃度柱（試作）','map3d.html','実測値','5図面でCs-137を比較。2026年9〜11月の保存版。各月の最終報告値を対数表示し、月平均ではありません。'],
@@ -241,7 +243,7 @@ function home(){
   ['water.html','📈','水質・水位 横断時系列検索','2013〜最新','護岸原表(2019〜)・サブドレン・建屋・水位など270超の系列を自由に重ね比較。']
  ];
  const tools3d=[
-  ['Fukushima-Coast-3D.html','敷地全体・専用港 広域3D','タンク・排水路・採水点を含む敷地全体と、建屋・放水設備・専用港の立体概念図。'],
+  ['Fukushima-Coast-3D.html','敷地全体・地下・専用港 広域3D','敷地全体、遮水壁とサブドレン、地質断面、放水設備、専用港をタブで切り替えて見る立体概念図。'],
   ['Fukushima-1F-3D.html','1〜4号機 護岸・観測孔 3D','海側遮水壁・護岸観測孔の配置と地下水濃度の3D推定表示。'],
   ['shore.html','月別 港湾収支・感度解析','交換率・ND条件・外海戻り・海底被覆の仮定を変えて収支への影響を検証。']
  ];
@@ -273,21 +275,21 @@ function home(){
   ]]
  ];
  const arrow='<span class="arrow" aria-hidden="true">→</span>';
- const okWarn=D.status.issues?`注意 ${D.status.issues}件`:'異常なし';
+ const okWarn=D.status.issues?`注意 ${D.status.issues}件`:'取得済み';
  v.innerHTML='<section class="overlook"><div class="hero-copy"><div class="eyebrow">福島第一原子力発電所</div>'+
  head('環境モニタリング 総合ポータル')+
- '<p>全画面共通の上部ナビから、海側マップ・汚染水・設備・魚介類・水質検索・3D構造へ直接移動できます。</p>'+
+ '<p>東京電力などの公表値を集め、海水・地下水・汚染水・設備・魚介類の推移と、敷地や地下の立体図をまとめています。</p>'+
  '<div class="launch"><a href="Integrated-dashboard.html">統合ダッシュボードを開く'+arrow+'</a><a href="Fukushima-Coast-3D.html">3D 地下構造を見る'+arrow+'</a></div></div>'+
  '<div class="sketch">'+overviewDrawing()+'</div></section>'+
  '<div class="kpi-strip">'+
-  '<a class="kpi-card" href="Integrated-dashboard.html#seaside_map"><small>海側・地下 観測索引</small><strong>'+D.sites+' 地点＋271系列</strong></a>'+
+  '<a class="kpi-card" href="Integrated-dashboard.html#seaside_map"><small>海側・地下の観測地点</small><strong>'+D.sites+' 地点</strong></a>'+
   '<a class="kpi-card" href="Integrated-dashboard.html#port_leakage"><small>港湾 月別収支</small><strong>'+D.first+' 〜 '+D.last+'</strong></a>'+
   '<a class="kpi-card" href="#7"><small>公開解析CSV・台帳</small><strong>'+D.files.length+' CSV ／ 仮説 '+D.reg.length+'件</strong></a>'+
-  '<a class="kpi-card" href="#7"><small>水質原表 最終確認</small><strong>'+(D.status.checked||'—')+'（'+okWarn+'）</strong></a>'+
+  '<a class="kpi-card" href="#7"><small>水質データの取得確認</small><strong>'+(D.status.checked||'—')+'（'+okWarn+'）</strong></a>'+
  '</div>'+
  notice(true)+
  '<div class="row"><h2>1. 主要モニタリング（6ビュー）</h2><a href="Integrated-dashboard.html">ダッシュボードを開く →</a></div>'+
- '<p class="home-sub">目的別に整理した6画面から、最新値・長期推移・PNG/CSV出力を直接確認できます（二重枠なしで全画面表示）。</p>'+
+ '<p class="home-sub">最新値と長期推移を目的別に見る画面です。図とデータは保存できます。</p>'+
  '<div class="primary-grid">'+primary.map(([href,ico,label,span,desc])=>'<a class="primary-card" href="'+href+'"><span class="p-ico" aria-hidden="true">'+ico+'</span><strong>'+label+' <span class="p-badge">'+span+'</span>'+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
  '<div class="row"><h2>2. 3D構造・月別収支の感度解析</h2><a href="#2">3D画面の一覧 →</a></div>'+
  '<div class="shortcuts">'+tools3d.map(([href,label,desc],i)=>'<a class="shortcut" href="'+href+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[i]+'</svg><strong>'+label+arrow+'</strong><p>'+desc+'</p></a>').join('')+'</div>'+
@@ -330,11 +332,11 @@ function themePage(g){
   v.insertAdjacentHTML('beforeend','<h2>地点と時系列</h2>'+cards(['map','water','map3d'])+'<h2>汚染水・設備・生物試料</h2>'+cards(['plant','ops','fish']));
   break;
  case 2:
-  v.insertAdjacentHTML('beforeend',cards(['coast','three','k346','returnH3','budget3d','mono','quay','north56','core','flow','path','map3d','wide']));
+  v.insertAdjacentHTML('beforeend',cards(['whole3d','under3d','geo3d','coast','three','k346','returnH3','budget3d','mono','quay','north56','core','flow','path','map3d','wide']));
   break;
  case 3:
   v.insertAdjacentHTML('beforeend','<h2>観測からたどる</h2><div class="grid"><a class="item" href="No1-6.html"><strong>No.1-6のCs-137はいつから上がったか →</strong><p>工事前の長期上昇と、試料から判断できる範囲。</p></a>'+
-   item('oct','2026年10月9日、周辺3孔はどう変化したか','10月6日との比較を、採水時刻と核種ごとに確認。')+'</div><h2>地下構造と水の動き</h2>'+cards(['coast','budget3d','k346','returnH3','mono','quay','north56','three','core','building','flow','path'])+'<a href="#5">個別調査と仮説台帳 →</a>');
+   item('oct','2026年10月9日、周辺3孔はどう変化したか','10月6日との比較を、採水時刻と核種ごとに確認。')+'</div><h2>地下構造と水の動き</h2>'+cards(['geo3d','under3d','coast','budget3d','k346','returnH3','mono','quay','north56','three','core','building','flow','path'])+'<a href="#5">個別調査と仮説台帳 →</a>');
   break;
  case 4:
   v.insertAdjacentHTML('beforeend','<p class="lead">まず選択月のH-3とCs-137の収支を確認し、交換率や供給経路の仮定を変えて比較できます。</p><a href="#gwater">地下水の寄与を見る →</a>　<a href="shore.html">月別収支を別画面で開く →</a><iframe title="選択月の港湾収支" src="shore.html"></iframe>'+

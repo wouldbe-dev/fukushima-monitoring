@@ -1847,7 +1847,7 @@ function renderMapStationTable() {
   const bar = $("mapAlertBar");
   if (alerts.length) {
     alerts.sort((a,b) => b.max90 - a.max90);
-    bar.innerHTML = `<span style="font-size:0.8rem;font-weight:700;color:#b45309;align-self:center">⚠ 直近90日 変動注視 (${esc(nuc)}):</span>` +
+    bar.innerHTML = `<span style="font-size:0.8rem;font-weight:700;color:#b45309;align-self:center">⚠ 直近90日 変動注視 (${esc(nuc)}): <span style="font-weight:400">直近90日の最大が1年平均の3倍を超え、10以上の地点</span></span>` +
       alerts.slice(0, 10).map(a => `<button class="pill" style="border-color:#f59e0b;color:#92400e;background:#fffbeb" data-sid="${esc(a.sid)}">${esc(a.label.replace(/護岸観測孔\s*|（.*?）/g,""))} (${fmtNum(a.max90,1)})</button>`).join("");
     bar.querySelectorAll(".pill").forEach(b => { b.onclick = () => selectStation(b.dataset.sid); });
   } else {

@@ -411,7 +411,9 @@ def parse_all_csvs(files: list[tuple[Path, str]]) -> dict:
             units = {nfkc(r[u]) for u in unit_cols if u < len(r) and r[u].strip()}
             if cat == "seabed":
                 # 見出しが海底土でも、実体が液体・Bq/Lの海水分析（例: 2023年3km以内トリチウム迅速測定）は海水へ正しく振り分ける
-                if (state and ("液" in state or "水" in state)) or (units and any("Bq/L" in u or "Bq/l" in u for u in units) and not any("Bq/kg" in u or "Bq/Kg" in u for u in units)):
+                # 性状が「液体」でも、名称が海底土で単位がBq/kgだけなら海底土のまま（例: 2016年のT-2）
+                soil = "海底土" in raw_name and units and all("bq/kg" in u.lower() for u in units)
+                if not soil and (state and ("液" in state or "水" in state)) or (units and any("Bq/L" in u or "Bq/l" in u for u in units) and not any("Bq/kg" in u or "Bq/Kg" in u for u in units)):
                     row_cat = "seawater_btm" if ("底層" in raw_name or "下層" in raw_name) else "seawater"
                 else:
                     if units and not any("Bq/kg" in u or "Bq/Kg" in u for u in units):
@@ -612,7 +614,7 @@ def add_drainage_stations(stations: dict, cur_drain_csvs: list[Path] | None = No
                     if idx < len(r):
                         v = parse_csv_val(r[idx])
                         if v is not None:
-                            vals[nuc] = v
+                            vals[nuc] = B.fix_drain_value(d, dr, nuc, v)
                             break
             if vals:
                 tm = r[itime] if itime is not None and itime < len(r) else ""
@@ -760,7 +762,7 @@ def main():
     if not hist_2tb_p.exists():
         hist_2tb_p = TOOL_DIR / "data" / "parsed_2tb_history.json"
     hist_2tb_sig = hist_2tb_p.stat().st_size if hist_2tb_p.exists() else 0
-    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v7"
+    csv_sig = f"{len(files)}:{sum(p.stat().st_size for p, _ in files)}:{drain_sig}:{drain_cur_sig}:{drain_pdf_sig}:{hist_2tb_sig}:v8"
     if OUT_JSON.exists():
         try:
             old_meta = json.loads(OUT_JSON.read_text(encoding="utf-8"))
