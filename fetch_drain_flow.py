@@ -268,6 +268,14 @@ def candidate_urls_for_date(d: dt.date) -> list[str]:
     return [f"{BASE}/nu/fukushima-np/f1/smp/{d.year}/{fo}/drainage_{d:%y%m%d}-j.pdf" for fo in preferred]
 
 
+NET = []   # 通信の結果。True=返事あり（404を含む） / False=失敗
+
+
+def blocked() -> bool:
+    """一度も返事が無いまま失敗が続く＝接続を拒否されている。残りの週は試さない。"""
+    return len(NET) >= 12 and not any(NET)
+
+
 def fetch_week_flow(tue: dt.date) -> tuple[str, list[tuple[str, str, dict]], bool]:
     """
     指定火曜（祝日等による振替時は水・月・木・金）の排水路PDFを取得し、確定流量を抽出する。
@@ -284,24 +292,33 @@ def fetch_week_flow(tue: dt.date) -> tuple[str, list[tuple[str, str, dict]], boo
             continue
         for url in candidate_urls_for_date(d):
             for attempt in range(3):
+                if blocked():
+                    return (tue.isoformat(), [], False)
                 try:
                     time.sleep(0.08)
                     r = sess.get(url, timeout=20)
                     if r.status_code == 404:
+                        NET.append(True)
                         answered = True
                         break
                     r.raise_for_status()
                     if r.content[:5] != b"%PDF-":
                         # Akamai ブロック等の可能性
+                        NET.append(False)
                         time.sleep(2.0 * (attempt + 1))
                         continue
+                    NET.append(True)
                     recs = parse_flow_pdf_bytes(r.content, d)
                     answered = True
                     if recs:
                         return (tue.isoformat(), recs, True)
                     # この日は速報のみで確定流量テーブル無し → 次の候補日へ
                     break
-                except Exception:   # 通信の失敗、壊れたPDF
+                except requests.RequestException:
+                    NET.append(False)
+                    if attempt < 2:
+                        time.sleep(1.5 * (attempt + 1))
+                except Exception:   # 壊れたPDF
                     if attempt < 2:
                         time.sleep(1.5 * (attempt + 1))
             else:

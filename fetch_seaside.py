@@ -133,6 +133,9 @@ def fetch_url_cached(session: requests.Session, url: str, dest: Path, force: boo
     if offline:
         return None
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if len(NET) >= 5 and not any(NET):   # 一度も返事が無い＝接続を拒否されている。待って繰り返さない
+        NET.append(False)
+        return dest.read_bytes() if dest.exists() else None
     for attempt in range(4):
         try:
             time.sleep(0.12)
