@@ -183,7 +183,8 @@ def parse_val(raw: str):
 
 def parse_md(raw: str, pub_date: dt.date) -> str | None:
     s = nfkc(raw)
-    m = re.search(r"(?:(\d{4})[年/])?(\d{1,2})[月/](\d{1,2})", s)
+    # 「9月30日」が列の境目で切れた「9月3」を 9/3 と読まないよう、月日の表記は「日」まで求める
+    m = re.search(r"(?:(\d{4})[年/])?(\d{1,2})(?:/|月(?=\d{1,2}日))(\d{1,2})", s)
     if not m:
         return None
     mo, da = int(m.group(2)), int(m.group(3))

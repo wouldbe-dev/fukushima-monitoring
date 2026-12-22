@@ -97,6 +97,7 @@ def fetch_list_f1(s: requests.Session, cutoff_iso: str = "2011-03-11") -> list[d
             "sortKind": "hasseiNj",
             "sortOrder": "desc",
         }, timeout=25)
+        r.raise_for_status()
         r.encoding = "cp932"
         soup = BeautifulSoup(r.text, "lxml")
         got = 0
@@ -198,6 +199,17 @@ def parse_detail_html(html: str, page_url: str) -> dict:
     }
 
 
+def lost_records(existing: dict, items: list[dict], since: str) -> list[str]:
+    """保存済みなのに今回の一覧に無い事案。一覧の取得が途中で切れたとみなせる場合だけ返す。"""
+    ids = {it["id"] for it in items}
+    lost = [r for r in existing.values() if r["id"] not in ids and (r.get("date") or "") >= since]
+    if not lost:
+        return []
+    oldest = min((it["date"] for it in items if it["date"]), default="")
+    cut = all((r.get("date") or "") <= oldest for r in lost)   # 古い側がまとめて無い＝途中で切れた
+    return [r["id"] for r in lost] if cut or len(lost) > max(5, len(existing) * 0.02) else []
+
+
 def fetch_detail_one(tid: str) -> tuple[str, dict | None]:
     url = f"{DETAIL_URL}?troubleId={tid}"
     s = make_session()
@@ -245,8 +257,13 @@ def main():
         if not OUT_JSON.exists() and (TOOL_DIR / "data" / "parsed_nucia.json").exists():
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
             OUT_JSON.write_bytes((TOOL_DIR / "data" / "parsed_nucia.json").read_bytes())
-        return
+        print("⚠ NUCIA の一覧を取得できなかったため、保存版を保持します")
+        raise SystemExit(1)
     print(f"  一覧取得完了: {len(items)} 件")
+    lost = lost_records(existing, items, args.since)
+    if lost:
+        print(f"⚠ 保存済みの {len(lost)} 件が一覧にありません（取得が途中で切れた可能性）。更新を中止し、保存版を保持します")
+        raise SystemExit(1)
 
     to_fetch = []
     merged = {}
@@ -262,7 +279,8 @@ def main():
         )
         if need:
             to_fetch.append(tid)
-            merged[tid] = dict(it)
+            # 詳細を取れなかったときのため前回の内容を残し、次回また取りに行く
+            merged[tid] = {**(prev or {}), **it, "detail_loaded": False}
         else:
             # 既存詳細を引き継ぎつつ一覧メタを更新
             rec = dict(prev)

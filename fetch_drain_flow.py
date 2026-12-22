@@ -87,6 +87,11 @@ def parse_nuc_val(raw: str):
     return None
 
 
+def parse_rain_val(raw: str) -> float | None:
+    m = re.match(r"^(\d+(?:\.\d+)?)$", nfkc(raw))
+    return float(m.group(1)) if m and float(m.group(1)) < 1000 else None
+
+
 def resolve_md_date(mo: int, da: int, pub_date: dt.date) -> str | None:
     # 1月公表のPDFに前年12月の採取日が載るケースを正しく年補正
     y = pub_date.year
@@ -98,23 +103,37 @@ def resolve_md_date(mo: int, da: int, pub_date: dt.date) -> str | None:
         return None
 
 
+# 文字コード表が欠けたPDF（2025-12-30公表分）は、文字が書体内の番号 (cid:N) のまま出てくる。
+# 見出し「採取地点」の番号が一致する同じ書体のときだけ、英数字は番号+29、和文は下の表で戻す。
+CID_MARK = "(cid:3132)(cid:2564)(cid:2505)(cid:2593)"
+CID_CHARS = {3132: "採", 2564: "取", 2505: "地", 2593: "点", 2473: "日", 2510: "時", 3083: "降", 3458: "雨", 2916: "量",
+             2804: "流", 2855: "秒", 2552: "全", 803: "β", 3454: "排", 2615: "水", 2908: "路", 2655: "物", 3664: "揚",
+             2499: "場", 3200: "号", 2563: "機", 1589: "―", 1602: "（", 1603: "）", 1627: "＜"}
+
+
+def decode_cid(s: str | None) -> str | None:
+    def one(m):
+        n = int(m.group(1))
+        return chr(n + 29) if 3 <= n <= 97 else CID_CHARS.get(n, m.group(0))
+    return re.sub(r"\(cid:(\d+)\)", one, s) if s else s
+
+
 def parse_flow_pdf_bytes(pdf_bytes: bytes, pub_date: dt.date) -> list[tuple[str, str, dict]]:
     """
     PDFバイト列から確定流量を含む日次レコードを抽出する。
+    PDFとして開けないときは例外を出す（「流量の表が無い」と区別するため）。
     返り値: [(date_iso, channel_name, {'flow': float, 'Cs-134': ..., 'Cs-137': ..., '全β': ..., 'H-3': ...})]
     """
     out = []
-    try:
-        pdf = pdfplumber.open(io.BytesIO(pdf_bytes))
-    except Exception:
-        return out
-
-    with pdf:
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         for pg in pdf.pages:
-            txt = nfkc(pg.extract_text() or "")
-            if "流量" not in txt:
+            txt = pg.extract_text() or ""
+            garbled = CID_MARK in txt
+            if "流量" not in nfkc(decode_cid(txt) if garbled else txt):
                 continue
             tables = pg.extract_tables() or []
+            if garbled:
+                tables = [[[decode_cid(c) for c in r] for r in tb] for tb in tables]
             for tb in tables:
                 if not tb or len(tb) < 3:
                     continue
@@ -124,7 +143,7 @@ def parse_flow_pdf_bytes(pdf_bytes: bytes, pub_date: dt.date) -> list[tuple[str,
                 if ("採取地点" in hdr0 or "採取日時" in hdr0) and "流量" in (hdr0 + " " + hdr1):
                     # 列位置を特定
                     col_ch, col_dt, col_fl = 0, 1, None
-                    col_beta = col_h3 = col_cs134 = col_cs137 = None
+                    col_beta = col_h3 = col_cs134 = col_cs137 = col_rain = None
                     ncols = max(len(r) for r in tb[:2])
                     for ci in range(ncols):
                         h_top = nfkc(tb[0][ci] if ci < len(tb[0]) else "")
@@ -136,6 +155,8 @@ def parse_flow_pdf_bytes(pdf_bytes: bytes, pub_date: dt.date) -> list[tuple[str,
                             col_dt = ci
                         elif "流量" in h_all:
                             col_fl = ci
+                        elif "降水量" in h_all or "降雨量" in h_all:
+                            col_rain = ci
                         elif "全β" in h_all:
                             col_beta = ci
                         elif "H-3" in h_all or "3H" in h_all or "トリチウム" in h_all:
@@ -174,6 +195,9 @@ def parse_flow_pdf_bytes(pdf_bytes: bytes, pub_date: dt.date) -> list[tuple[str,
                                 v = parse_nuc_val(row[ci])
                                 if v is not None:
                                     rec[key] = v
+                        mm = parse_rain_val(row[col_rain]) if col_rain is not None else None
+                        if mm is not None:
+                            rec["rain"] = [mm, f"{pub_date:%y%m%d}"]
                         out.append((d_iso, cur_ch, rec))
                     continue
 
@@ -247,12 +271,13 @@ def candidate_urls_for_date(d: dt.date) -> list[str]:
 def fetch_week_flow(tue: dt.date) -> tuple[str, list[tuple[str, str, dict]], bool]:
     """
     指定火曜（祝日等による振替時は水・月・木・金）の排水路PDFを取得し、確定流量を抽出する。
-    返り値: (tue_iso, extracted_records, network_ok)
+    返り値: (tue_iso, extracted_records, 確定)
+    確定 = 候補日のすべてで「404」か「読めたPDF」の返事を得た。一つでも取得に失敗したら False（次回取り直す）
     """
     sess = requests.Session()
     sess.headers.update(UA)
     offsets = (0, 1, -1, 2, -2)
-    net_ok = False
+    answered = failed = False
     for off in offsets:
         d = tue + dt.timedelta(days=off)
         if d > dt.date.today():
@@ -263,29 +288,40 @@ def fetch_week_flow(tue: dt.date) -> tuple[str, list[tuple[str, str, dict]], boo
                     time.sleep(0.08)
                     r = sess.get(url, timeout=20)
                     if r.status_code == 404:
-                        net_ok = True
+                        answered = True
                         break
                     r.raise_for_status()
                     if r.content[:5] != b"%PDF-":
                         # Akamai ブロック等の可能性
                         time.sleep(2.0 * (attempt + 1))
                         continue
-                    net_ok = True
                     recs = parse_flow_pdf_bytes(r.content, d)
+                    answered = True
                     if recs:
                         return (tue.isoformat(), recs, True)
                     # この日は速報のみで確定流量テーブル無し → 次の候補日へ
                     break
-                except requests.RequestException:
+                except Exception:   # 通信の失敗、壊れたPDF
                     if attempt < 2:
                         time.sleep(1.5 * (attempt + 1))
             else:
-                continue
-            # 200でPDFは取れたが確定流量が無かった場合は同じ日の別フォルダを試す必要はない
-            if d < dt.date(2018, 9, 1) and net_ok:
-                # 404だった場合は次フォルダへ、200PDFだった場合は別の日へ
-                pass
-    return (tue.isoformat(), [], net_ok)
+                failed = True
+    return (tue.isoformat(), [], answered and not failed)
+
+
+def week_days(tue_iso: str) -> list[str]:
+    """その週のPDFに載る採取日（公表火曜の18〜12日前）"""
+    t = dt.date.fromisoformat(tue_iso)
+    return [(t - dt.timedelta(days=k)).isoformat() for k in range(18, 11, -1)]
+
+
+def empty_weeks(fetched, records: dict, rain: dict) -> set[str]:
+    """取得済みとされているのに中身が無い週。以前の取得失敗が「取得済み」と記録されたもの。"""
+    have = {d for m in records.values() for d in m}
+    ref = TOOL_DIR / "mono-rain.json"
+    wet = set(rain) | set(json.loads(ref.read_text(encoding="utf-8")) if ref.exists() else {})
+    return {w for w in fetched
+            if not have.intersection(week_days(w)) or (w >= "2021-04-20" and not wet.intersection(week_days(w)))}
 
 
 def load_existing() -> dict:
@@ -307,6 +343,7 @@ def main():
 
     state = load_existing()
     fetched_weeks = set(state.get("fetched_weeks", []))
+    rain = state.get("rain", {})        # date_iso -> [構内雨量mm, 週報YYMMDD]
     records = state.get("records", {})  # channel -> {date_iso: [flow, cs134, cs137, beta, h3]}
 
     if args.offline:
@@ -330,7 +367,12 @@ def main():
 
     # 未取得週＋直近2週（遅延反映対策）を対象にする
     recent_cutoff = (today - dt.timedelta(days=21)).isoformat()
-    todo = [t for t in all_tuesdays if t.isoformat() not in fetched_weeks or t.isoformat() >= recent_cutoff]
+    checked = set(state.get("checked_empty", []))   # 取り直しても流量の表が無いと確かめた週
+    redo = empty_weeks(fetched_weeks, records, rain) - checked
+    if redo:
+        print(f"中身の無い {len(redo)} 週を取り直します")
+    todo = [t for t in all_tuesdays
+            if t.isoformat() not in fetched_weeks or t.isoformat() >= recent_cutoff or t.isoformat() in redo]
 
     if not todo:
         tot = sum(len(v) for v in records.values())
@@ -340,11 +382,14 @@ def main():
     print(f"排水路確定流量PDFを取得中: 対象 {len(todo)} 週（既存 {len(fetched_weeks)} 週）...")
     ok_weeks = 0
     net_ok_cnt = 0
+    bad_weeks = []
     new_rows = 0
 
     def merge_recs(recs):
         nonlocal new_rows
         for d_iso, ch, rec in recs:
+            if rec.get("rain"):
+                rain[d_iso] = rec["rain"]
             ch_map = records.setdefault(ch, {})
             prev = ch_map.get(d_iso, [None, None, None, None, None])
             # [flow, cs134, cs137, beta, h3]
@@ -364,6 +409,8 @@ def main():
         payload = {
             "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
             "fetched_weeks": sorted(fetched_weeks),
+            "checked_empty": sorted(checked),
+            "rain": dict(sorted(rain.items())),
             "records": sorted_recs,
         }
         OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -376,13 +423,18 @@ def main():
             tue_iso, recs, net_ok = fut.result()
             if net_ok:
                 net_ok_cnt += 1
+            else:
+                bad_weeks.append(tue_iso)
             if recs:
                 ok_weeks += 1
                 merge_recs(recs)
                 fetched_weeks.add(tue_iso)
+                if tue_iso in redo:
+                    checked.add(tue_iso)
             elif net_ok and tue_iso < recent_cutoff:
                 # 過去週で確定取得したが流量テーブルが無かった場合も記録（再試行ループ防止）
                 fetched_weeks.add(tue_iso)
+                checked.add(tue_iso)
             if done_cnt % 50 == 0 or done_cnt == len(todo):
                 print(f"  進捗: {done_cnt}/{len(todo)} 週 (流量抽出成功 {ok_weeks} 週, 新規 {new_rows:,} 日・地点)")
                 if net_ok_cnt > 0:
@@ -393,7 +445,7 @@ def main():
         if not OUT_JSON.exists():
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
             OUT_JSON.write_bytes(BASELINE_JSON.read_bytes())
-        return
+        raise SystemExit(1)
 
     save_state()
     tot = sum(len(v) for v in records.values())
@@ -401,6 +453,9 @@ def main():
     for ch, m in sorted(records.items()):
         ds = sorted(m.keys())
         print(f"  {ch:10s}: {len(ds):4d} 日 ({ds[0]}〜{ds[-1]})")
+    if bad_weeks:
+        print(f"⚠ {len(bad_weeks)} 週を取得できませんでした（次回取り直します）: {', '.join(sorted(bad_weeks)[:5])}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

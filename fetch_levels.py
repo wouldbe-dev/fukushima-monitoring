@@ -76,7 +76,7 @@ def merge(sources,series):
 def update_levels():
     today=dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
     cache=saved()
-    errors=[]
+    errors=[];loaded=0
     for folder,parse in [('newsrelease/watermanagement',weekly),('committee/roadmap_progress',monthly)]:
         urls=set()
         for year in [today.year]+([today.year-1] if today.month<=3 else []):
@@ -94,7 +94,7 @@ def update_levels():
                 if parse==monthly:
                     latest=max(r[1] for r in rows)
                     rows=[r for r in rows if r[1]==latest]
-                cache[u+'#page=3']=rows
+                cache[u+'#page=3']=rows;loaded+=1
             except Exception as exc:errors.append([u,str(exc)[:150]])
     STORE.parent.mkdir(exist_ok=True,parents=True)
     tmp=STORE.with_suffix('.tmp')
@@ -103,4 +103,5 @@ def update_levels():
     status=dict(checked=str(today),reports=len(cache),errors=errors)
     STORE.with_name('levels_status.json').write_text(json.dumps(status,ensure_ascii=False,indent=2),encoding='utf8')
     print(status)
+    if errors and not loaded:raise RuntimeError('水位の資料を取得できません。前回の値を保持します')
 if __name__=='__main__':update_levels()

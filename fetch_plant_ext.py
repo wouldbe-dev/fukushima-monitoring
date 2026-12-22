@@ -56,6 +56,9 @@ def make_session() -> requests.Session:
     return s
 
 
+NET = []   # 通信の結果。True=返事あり（404を含む） / False=失敗
+
+
 def fetch_bytes(s: requests.Session, url: str, dest: Path | None = None,
                 force: bool = False, offline: bool = False, timeout: int = 25) -> bytes | None:
     if dest and dest.exists() and dest.stat().st_size > 20 and (offline or not force):
@@ -66,14 +69,17 @@ def fetch_bytes(s: requests.Session, url: str, dest: Path | None = None,
         try:
             r = s.get(url, timeout=timeout)
             if r.status_code == 404:
+                NET.append(True)
                 return None
             r.raise_for_status()
+            NET.append(True)
             if dest:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(r.content)
             return r.content
         except Exception:
             pass
+    NET.append(False)
     return dest.read_bytes() if (dest and dest.exists() and dest.stat().st_size > 20) else None
 
 
@@ -487,13 +493,17 @@ def _week_key(d: dt.date) -> str:
     return (d - dt.timedelta(days=d.weekday())).isoformat()
 
 
+# 故障した温度計: (号機, 計器番号, 開始日, 終了日)。最後は氷点下まで下がり、隣の計器（45〜48℃）と合わない
+BAD_THERMOMETERS = [(2, "TE-2-3-69H2", dt.date(2012, 9, 15), dt.date(2012, 10, 12))]
+
+
 def _parse_plant_1h_csv(raw: bytes, unit: int) -> tuple[dict, dict]:
     """1h CSV から週次の (合計炉注水流量 m3/h, RPV底部温度 ℃) リストを集計。"""
     txt = decode_csv_jp(raw)
     rows = list(csv.reader(io.StringIO(txt)))
     if len(rows) < 4:
         return {}, {}
-    hdr = [nfkc(x) for x in rows[0]]
+    hdr = [nfkc(x).upper() for x in rows[0]]   # 2012年前半は計器名が小文字
     units_row = [nfkc(x) for x in rows[1]] if len(rows) > 1 else []
     status_row = [nfkc(x) for x in rows[2]] if len(rows) > 2 else []
 
@@ -537,7 +547,8 @@ def _parse_plant_1h_csv(raw: bytes, unit: int) -> tuple[dict, dict]:
             inj_wk[wk].append(iv)
         # RPV温度
         if rpv_idxs:
-            tvs = [_parse_float(r[i], 5.0, 220.0) for i in rpv_idxs if i < len(r)]
+            tvs = [_parse_float(r[i], 5.0, 220.0) for i in rpv_idxs if i < len(r)
+                   and not any(unit == u and tag in hdr[i] and a <= d <= b for u, tag, a, b in BAD_THERMOMETERS)]
             tvs = [x for x in tvs if x is not None]
             if tvs:
                 rpv_wk[wk].append(statistics.median(tvs))
@@ -550,7 +561,7 @@ def _parse_plant_6h_csv(raw: bytes, unit: int) -> dict:
     rows = list(csv.reader(io.StringIO(txt)))
     if len(rows) < 4:
         return {}
-    hdr = [nfkc(x) for x in rows[0]]
+    hdr = [nfkc(x).upper() for x in rows[0]]   # 2012年前半は計器名が小文字
     units_row = [nfkc(x) for x in rows[1]] if len(rows) > 1 else []
     status_row = [nfkc(x) for x in rows[2]] if len(rows) > 2 else []
 
@@ -592,6 +603,17 @@ def _parse_plant_6h_csv(raw: bytes, unit: int) -> dict:
     return pcv_wk
 
 
+# 読み取りを直した年。保存済みの年別キャッシュがこれより古ければ取り直す
+PLANT_YEAR_REV = {2012: 3, 2022: 2}
+
+
+def _plant_year_final(yr: int, rec: dict) -> bool:
+    """年別キャッシュをそのまま使ってよいか（読み取りの版が新しく、年末まで取得済み）"""
+    if rec.get("_rev", 1) < PLANT_YEAR_REV.get(yr, 1):
+        return False
+    return yr <= 2025 or rec.get("_fetched", "") >= f"{yr + 1}-01-08"
+
+
 def _discover_plant_year_csvs(s: requests.Session, year: int, offline: bool) -> list[tuple[str, str, int]]:
     """指定年の (kind='1h'|'6h', url, unit=1|2|3) リストを返す。"""
     cur_yr = dt.date.today().year
@@ -600,14 +622,14 @@ def _discover_plant_year_csvs(s: requests.Session, year: int, offline: bool) -> 
         idx_url = f"{BASE}/nu/fukushima-np/f1/pla/{year}/index-j.html"
     else:
         idx_url = f"{BASE}/decommission/data/plant_data/archive/{year}-j.html"
-    raw = fetch_bytes(s, idx_url, EXT_DIR / f"pla_idx_{year}.html", force=is_cur and not offline, offline=offline)
+    raw = fetch_bytes(s, idx_url, EXT_DIR / f"pla_idx_{year}.html", force=not offline, offline=offline)
     urls = []
     if raw:
         html = decode_jp(raw)
         for href in re.findall(r'href="([^"]+\.csv)"', html, re.I):
             urls.append(urljoin(idx_url, href))
     # 当年の最新半期分 (pdf_csv/{year}/2h/ や 1h/) も確認
-    if is_cur:
+    if is_cur or not urls:
         for half in ("1h", "2h"):
             for fn in (
                 "csv_1h_data_1u-j.csv", "csv_1h_data_2u-j.csv", "csv_1h_data_3u-j.csv",
@@ -621,7 +643,8 @@ def _discover_plant_year_csvs(s: requests.Session, year: int, offline: bool) -> 
         if u in seen:
             continue
         seen.add(u)
-        low = u.lower()
+        # 2022年1〜5月分は csv_1h_0531data_1u のように日付が入る
+        low = re.sub(r"_\d{4}data_", "_data_", u.lower())
         if "csv_1h_data_1u" in low:
             out.append(("1h", u, 1))
         elif "csv_1h_data_2u" in low:
@@ -645,18 +668,25 @@ def fetch_plant_params(s: requests.Session, offline: bool = False) -> dict:
 
     def process_year(yr: int):
         cache_p = EXT_DIR / f"plant_yr_{yr}.json"
-        if cache_p.exists() and (offline or yr < cur_yr):
+        old = {}
+        if cache_p.exists():
             try:
-                return yr, json.loads(cache_p.read_text(encoding="utf-8"))
+                old = json.loads(cache_p.read_text(encoding="utf-8"))
             except Exception:
-                pass
+                old = {}
+        if old and (offline or (yr < cur_yr and _plant_year_final(yr, old))):
+            return yr, old
         ls = make_session()
         items = _discover_plant_year_csvs(ls, yr, offline=offline)
         yr_acc = {str(u): {"pcv": defaultdict(list), "rpv": defaultdict(list), "inj": defaultdict(list)} for u in (1, 2, 3)}
+        failed = not items
         for kind, url, u in items:
             raw = fetch_bytes(ls, url, dest=None, force=True, offline=offline, timeout=30)
             if not raw:
-                continue
+                if yr >= cur_yr and re.search(r"/[12]h/", url):   # 半期ファイルは、まだ無い時期がある
+                    continue
+                failed = True
+                break
             if kind == "1h":
                 inj_w, rpv_w = _parse_plant_1h_csv(raw, u)
                 for wk, vs in inj_w.items():
@@ -673,7 +703,16 @@ def fetch_plant_params(s: requests.Session, offline: bool = False) -> dict:
                 k: {wk: round(statistics.median(vs), 2) for wk, vs in sorted(wmap.items()) if vs}
                 for k, wmap in dmap.items()
             }
-        if any(out[u_s][k] for u_s in out for k in out[u_s]):
+        got = [bool(out[u_s][k]) for u_s in out for k in out[u_s]]
+        if failed or not all(got):
+            # 一部しか取れなかった年は保存せず、前回の値で補って次回取り直す
+            print(f"    ⚠ {yr}年のプラントデータを一部取得できませんでした（前回の値で補完）")
+            for u_s in out:
+                for k in out[u_s]:
+                    out[u_s][k] = {**old.get(u_s, {}).get(k, {}), **out[u_s][k]}
+        else:
+            out["_rev"] = PLANT_YEAR_REV.get(yr, 1)
+            out["_fetched"] = dt.date.today().isoformat()
             cache_p.parent.mkdir(parents=True, exist_ok=True)
             cache_p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
         return yr, out
@@ -681,7 +720,7 @@ def fetch_plant_params(s: requests.Session, offline: bool = False) -> dict:
     years = list(range(2012, cur_yr + 1))
     with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(process_year, yr) for yr in years]
-        for fut in as_completed(futs):
+        for fut in futs:   # 年をまたぐ週の値が実行ごとに変わらないよう、年の順に重ねる
             yr, out = fut.result()
             for u in (1, 2, 3):
                 ud = out.get(str(u), {})
@@ -709,6 +748,23 @@ def fetch_plant_params(s: requests.Session, offline: bool = False) -> dict:
 # =====================================================================
 # 4. 敷地境界モニタリングポスト (MP-1〜MP-8) 空間線量率 (2012/10〜最新)
 # =====================================================================
+def fill_plant_params(new: dict, prev: dict) -> dict:
+    """新しい結果に無い週・欠測を、前回の値で補う（取得失敗で過去の週が消えるのを防ぐ）"""
+    if not new.get("weeks"):
+        return prev or new
+    if not prev.get("weeks"):
+        return new
+    weeks = sorted(set(new["weeks"]) | set(prev["weeks"]))
+    units = {}
+    for u, cols in new["units"].items():
+        units[u] = {}
+        for k, vals in cols.items():
+            by = {w: v for w, v in zip(prev["weeks"], prev["units"].get(u, {}).get(k, [])) if v is not None}
+            by.update({w: v for w, v in zip(new["weeks"], vals) if v is not None})
+            units[u][k] = [by.get(w) for w in weeks]
+    return {**new, "as_of": weeks[-1], "weeks": weeks, "units": units}
+
+
 def _parse_mp_csv(raw: bytes) -> dict | None:
     txt = decode_csv_jp(raw)
     rows = list(csv.reader(io.StringIO(txt)))
@@ -1373,16 +1429,19 @@ def main():
             except Exception:
                 pass
 
-    ro_new = fetch_ro_h3(s, offline=args.offline)
-    al_new = fetch_alps_ratio(s, offline=args.offline)
-    pp_new = fetch_plant_params(s, offline=args.offline)
-    mp_new = fetch_mp_dose(s, offline=args.offline)
-    sw_new = fetch_solid_waste(s, offline=args.offline)
-    an_new = fetch_alps_nuclides(s, offline=args.offline)
+    blocked, new = [], []
+    parts = (("RO入口H-3", fetch_ro_h3), ("ALPS比率", fetch_alps_ratio), ("温度・注水量", fetch_plant_params),
+             ("敷地境界線量", fetch_mp_dose), ("固体廃棄物", fetch_solid_waste), ("ALPS核種", fetch_alps_nuclides))
+    for label, fetch in parts:
+        n = len(NET)
+        new.append(fetch(s, offline=args.offline))
+        if False in NET[n:] and True not in NET[n:]:
+            blocked.append(label)
+    ro_new, al_new, pp_new, mp_new, sw_new, an_new = new
 
     ro_fin = ro_new if len(ro_new.get("dates") or []) >= max(10, len(prev.get("ro_h3", {}).get("dates") or []) // 2) else prev.get("ro_h3", ro_new)
     al_fin = al_new if (al_new.get("bands") and len(al_new["bands"]) >= 5) else prev.get("alps_ratio", al_new)
-    pp_fin = pp_new if len(pp_new.get("weeks") or []) >= max(50, len(prev.get("plant_params", {}).get("weeks") or []) // 2) else prev.get("plant_params", pp_new)
+    pp_fin = fill_plant_params(pp_new, prev.get("plant_params", {}))
     mp_fin = mp_new if len(mp_new.get("dates") or []) >= max(50, len(prev.get("mp_dose", {}).get("dates") or []) // 2) else prev.get("mp_dose", mp_new)
     sw_fin = sw_new if len(sw_new.get("yms") or []) >= max(50, len(prev.get("solid_waste", {}).get("yms") or []) // 2) else prev.get("solid_waste", sw_new)
     an_fin = an_new if len(an_new.get("batches") or []) >= max(10, len(prev.get("alps_nuclides", {}).get("batches") or []) // 2) else prev.get("alps_nuclides", an_new)
@@ -1396,8 +1455,13 @@ def main():
         "solid_waste": sw_fin,
         "alps_nuclides": an_fin,
     }
+    if NET and not any(NET) and prev:
+        payload = prev   # 何も取れていないので、更新日時も含めて前回のまま
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     print(f"完了: {OUT_JSON} ({OUT_JSON.stat().st_size / 1024:.0f} KB)")
+    if blocked:
+        print(f"⚠ 東電サイトから取得できず、前回の値を使いました: {'、'.join(blocked)}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

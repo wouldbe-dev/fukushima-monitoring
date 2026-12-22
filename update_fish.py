@@ -189,6 +189,9 @@ def html_cache_path(url: str) -> Path:
     return HTML_CACHE / s
 
 
+FETCH_FAILED = set()   # 接続に失敗したURL（控えがあれば控えを返す）
+
+
 def fetch_html(session: requests.Session, url: str, force: bool = False, offline: bool = False) -> bytes | None:
     HTML_CACHE.mkdir(parents=True, exist_ok=True)
     p = html_cache_path(url)
@@ -207,6 +210,7 @@ def fetch_html(session: requests.Session, url: str, force: bool = False, offline
             return r.content
         except requests.RequestException:
             if attempt == 3:
+                FETCH_FAILED.add(url)
                 return p.read_bytes() if p.exists() else None
             time.sleep(2.0 * (attempt + 1))
     return None
@@ -252,6 +256,8 @@ def discover_and_download_pdfs(offline: bool = False) -> list[Path]:
 
     top_html = fetch_html(session, top_url, force=True, offline=offline)
     arch_html = fetch_html(session, arch_url, force=True, offline=offline)
+    if not offline and FETCH_FAILED >= {top_url, arch_url}:
+        raise RuntimeError("東電の分析結果ページに接続できないため、魚類PDFの新着を確認できません（保存済みのデータは保持）")
     old_html = fetch_html(session, old_url, force=False, offline=offline)
     h2012_html = fetch_html(session, h2012_url, force=False, offline=offline)
 
@@ -624,7 +630,8 @@ def parse_single_pdf(pdf_path_str: str) -> dict:
                             else:
                                 res["port_out"].append(rec)
     except Exception as e:
-        print(f"PDF解析エラー ({fname}): {e}")
+        print(f"⚠ PDF解析エラー ({fname}): {e}")
+        res["error"] = str(e) or type(e).__name__
     return res
 
 
@@ -643,16 +650,22 @@ def load_and_parse_all(pdf_paths: list[Path]) -> dict[str, list[dict]]:
         if not entry or entry.get("size") != p.stat().st_size:
             to_parse.append(str(p))
 
+    failed = {}   # 解析に失敗したPDFは保存せず、次回また解析する
+    def keep(r):
+        if r.get("error"):
+            failed[r["fname"]] = cache.get(r["fname"]) or r
+        else:
+            cache[r["fname"]] = r
+
     if to_parse:
         print(f"新規/未解析PDFを解析中: {len(to_parse)} 件 ...")
         if len(to_parse) >= 8:
             with ProcessPoolExecutor(max_workers=6) as ex:
                 for r in ex.map(parse_single_pdf, to_parse):
-                    cache[r["fname"]] = r
+                    keep(r)
         else:
             for ps in to_parse:
-                r = parse_single_pdf(ps)
-                cache[r["fname"]] = r
+                keep(parse_single_pdf(ps))
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         PARSED_CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         print(f"解析キャッシュを更新しました: {PARSED_CACHE}")
@@ -660,7 +673,7 @@ def load_and_parse_all(pdf_paths: list[Path]) -> dict[str, list[dict]]:
     # 時系列順（公開日昇順）にマージし、別PDF間の再掲・訂正は後発PDFで上書き
     datasets = {k: {} for k in ["port_in", "port_out", "seaweed", "fish_h3", "fish_sr"]}
     for p in sorted(pdf_paths, key=lambda x: pdf_sort_key(x.name)):
-        entry = cache.get(p.name)
+        entry = failed.get(p.name) or cache.get(p.name)
         if not entry:
             continue
         for cat in datasets:

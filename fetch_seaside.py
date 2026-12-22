@@ -124,6 +124,9 @@ def parse_csv_date(s: str) -> str | None:
         return None
 
 
+NET = []   # 通信の結果。True=返事あり（404を含む） / False=失敗
+
+
 def fetch_url_cached(session: requests.Session, url: str, dest: Path, force: bool = False, offline: bool = False) -> bytes | None:
     if dest.exists() and dest.stat().st_size > 20 and (offline or not force):
         return dest.read_bytes()
@@ -135,17 +138,21 @@ def fetch_url_cached(session: requests.Session, url: str, dest: Path, force: boo
             time.sleep(0.12)
             r = session.get(url, timeout=30)
             if r.status_code == 404:
+                NET.append(True)
                 return None
             r.raise_for_status()
             if b"Access Denied" in r.content[:500]:
                 time.sleep(2.5 * (attempt + 1))
                 continue
             dest.write_bytes(r.content)
+            NET.append(True)
             return r.content
         except requests.RequestException as exc:
             if attempt == 3 or "getaddrinfo" in str(exc) or "NameResolutionError" in str(exc):
+                NET.append(False)
                 return dest.read_bytes() if dest.exists() else None
             time.sleep(2.0 * (attempt + 1))
+    NET.append(False)
     return None
 
 
@@ -792,3 +799,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+    ng = NET.count(False)
+    if ng > len(NET) * 0.1:   # 控えで続行できても、新しい値を確認できていないことを呼び出し元へ知らせる
+        print(f"⚠ 東電サイトへの接続 {len(NET)} 件中 {ng} 件が失敗しました（保存済みのデータを使用）")
+        raise SystemExit(1)

@@ -2,7 +2,7 @@
 import csv, json, statistics as st
 from pathlib import Path
 from collections import defaultdict
-from mono import make, fy, wet, mix, save, read, supplement, compute_all, parse_val, ratio
+from mono import make, rain_ref, fy, wet, mix, save, read, supplement, compute_all, parse_val, ratio
 from compute_port_leakage import VORONOI_CELLS, EXCHANGE_RATE
 from build_water_points import read_cache
 from fetch_levels import merge
@@ -69,7 +69,7 @@ def build(folder,shore,ex):
     # Reconstruct the former accounting scope from the same revision of observations.
     old={r['ym']:r for r in compute_all(flow_override={k:v for k,v in full.items() if k!='D排水路'})['monthly']}
     added=supplement(full)
-    ref=json.loads((ROOT/'mono-rain.json').read_bytes())
+    ref=rain_ref()
     save(folder/'gw-recovered.csv','系統 日 Q_m3秒 東電週報YYMMDD',[[k,d,q,ref[d][1]] for k,d,q in added])
     port=read('parsed_port_leakage.json')['monthly']
     counts=defaultdict(int)

@@ -35,16 +35,37 @@ def save_levels():
     public_urls(levels.keys())
     if not levels:raise ValueError('no level reports')
     publish('levels.json',STORE.read_bytes())
+    status=json.loads(STORE.with_name('levels_status.json').read_bytes())
+    publish('levels_status.json',json.dumps(dict(status,errors=[e[0] for e in status['errors']])).encode())
     print('levels',len(levels))
+
+def save_exchange():
+    new=json.loads((ROOT/'cache/exchange_obs.json').read_bytes())
+    old=json.loads((ROOT/'data/exchange_obs.json').read_bytes())
+    if not set(old)<=set(new):raise ValueError('incomplete tide or pump table')
+    publish('exchange_obs.json',json.dumps(new,separators=(',',':')).encode())
+    print('exchange',len(new))
+
+def save_sediment():
+    from sediment import stored
+    table=stored()
+    public_urls(table)
+    publish('sediment.json',json.dumps(table,ensure_ascii=False).encode())
+    print('sediment',sum(map(len,table.values())))
 
 if __name__=='__main__':
     from fetch_water_points import update
     from fetch_levels import update_levels
+    from fetch_exchange import update as update_exchange
+    from sediment import update_sediment
     errors=[]
-    for fetch,save in ((update,save_water),(update_levels,save_levels)):
+    for fetch,save in ((update,save_water),(update_levels,save_levels),(update_exchange,save_exchange),(update_sediment,save_sediment)):
         try:
             if '--from-cache' not in sys.argv:fetch()
-            save()
+        except Exception as exc:   # 取れた分は保存し、失敗として知らせる
+            print('Fetch incomplete:',fetch.__name__,exc)
+            errors.append(fetch.__name__)
+        try:save()
         except Exception as exc:
             print('Previous baseline retained:',save.__name__,exc)
             errors.append(save.__name__)

@@ -1387,6 +1387,8 @@ const MEDIA_META = {
   seaweed:      {label: "海藻類", unit: "Bq/kg・L", nucs: [{k:"Cs合計",i:3},{k:"Cs-137",i:2},{k:"H-3",i:4}]},
 };
 
+const NO_RECENT = "直近1年データなし";
+
 function parseLim(v) {
   if (typeof v === "number") return null;
   if (typeof v !== "string") return null;
@@ -1397,7 +1399,7 @@ function parseLim(v) {
 }
 
 function colorForLogVal(v, nuc) {
-  if (v === null || v === undefined) return "#cbd5e1";
+  if (v === null || v === undefined || v === NO_RECENT) return "#cbd5e1";
   if (v === "ND") return "#94a3b8";
   // Reference log ranges per nuclide
   const ranges = {
@@ -1509,11 +1511,7 @@ function stationStatForMap(st, layer, nuc, statMode) {
       }
     }
     if (!anyObs) continue;
-    let val = statMode === "latest" ? latest : statMode === "all_max" ? (allMax ?? "ND") : (recMax ?? (allMax !== null ? "ND" : "ND"));
-    if (statMode === "recent_max" && recMax === null) {
-      const hasRec = rows.some(r => r[0] >= nowCut && r[idx] !== null && r[idx] !== undefined);
-      val = hasRec ? "ND" : latest;
-    }
+    const val = statMode === "latest" ? latest : statMode === "all_max" ? (allMax ?? "ND") : (recMax ?? (recN ? "ND" : NO_RECENT));
     const recMean = recN ? recSum / recN : 0;
     const alert = (max90 !== null && recMean > 0 && max90 >= recMean * 3 && max90 >= 10);
     return {media: m, unit: meta.unit, val, firstDate, latestDate, allMax, recMax, earlyMax, max90, alert, count: rows.length};
@@ -1669,6 +1667,7 @@ function renderStationChart() {
   const useLog = $("stScaleBtn").dataset.log === "1";
 
   const detVals = [], recVals = [];
+  let recCnt = 0;
   let latestStr = "-", firstDate = "-", latestDate = "-";
   let sumLo = 0, sumHi = 0, nValid = 0;
   const ptsDet = [], ptsLim = [];
@@ -1680,6 +1679,7 @@ function renderStationChart() {
     if (firstDate === "-") firstDate = r[0];
     latestDate = r[0];
     nValid++;
+    if (r[0] >= RECENT_1Y_CUT) recCnt++;
     if (typeof v === "number") {
       detVals.push(v);
       sumLo += v;
@@ -1705,7 +1705,7 @@ function renderStationChart() {
   $("stKpis").innerHTML = `
     <div class="mini-kpi"><div class="lbl">最新値 (${latestDate})</div><div class="val">${esc(latestStr)} <span style="font-size:0.72rem;color:var(--muted)">${meta.unit}</span></div></div>
     <div class="mini-kpi"><div class="lbl">平均（下限0〜上限DL）</div><div class="val" style="font-size:0.94rem">${meanLo !== null ? `${fmtNum(meanLo, 2)}〜${fmtNum(meanHi, 2)}` : "-"}</div></div>
-    <div class="mini-kpi"><div class="lbl">直近1年最大</div><div class="val">${recVals.length ? fmtNum(Math.max(...recVals), 3) : "ND"}</div></div>
+    <div class="mini-kpi"><div class="lbl">直近1年最大</div><div class="val">${recVals.length ? fmtNum(Math.max(...recVals), 3) : recCnt ? "ND" : "データなし"}</div></div>
     <div class="mini-kpi"><div class="lbl">全期間最大 (検出率)</div><div class="val">${detVals.length ? fmtNum(Math.max(...detVals), 3) : "ND"} <span style="font-size:0.75rem;color:var(--muted)">(${nObs?fmtPct(detVals.length/nObs):"-"})</span></div></div>`;
 
   const series = [
@@ -2357,7 +2357,9 @@ function renderPlantWaste() {
     }));
     if (lt.trees?.cap_m3) refLines = [{y: lt.trees.cap_m3, label: `伐採木 保管容量 (${fmtInt(lt.trees.cap_m3)} m³)`, color: "#64748b", dash: [5, 4]}];
     legHtml = defs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}</span>`).join("");
-    note = `※ 2016〜2017年頃のピーク（約14万m³）から、雑固体廃棄物焼却設備等による減容・焼却により2026年10月末時点で ${fmtInt(lt.trees?.vol_m3)} m³（占有率 ${lt.trees?.occ_pct}%）まで半減以下。`;
+    const trMax = Math.max(...(sw.trees_total || []).filter(v => v != null));
+    const trYm = yms[(sw.trees_total || []).indexOf(trMax)] || "-";
+    note = `※ 最大は${trYm}の ${fmtInt(trMax)} m³。その後は焼却等で減り、${lt.as_of}時点で ${fmtInt(lt.trees?.vol_m3)} m³（最大時の${lt.trees ? (lt.trees.vol_m3 / trMax * 100).toFixed(0) : "-"}%、保管容量の占有率 ${lt.trees?.occ_pct}%）。`;
   } else if (mode === "sec_vessels") {
     const defs = [
       ["使用済ベッセル・HIC計", "#0f172a", 9, 2.3],
@@ -2373,7 +2375,7 @@ function renderPlantWaste() {
     refLines = [{y: 6884, label: "使用済吸着塔 保管容量 (6,884体)", color: "#dc2626", dash: [5, 4]}];
     legHtml = defs.map(([nm, col]) => `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${nm}</span>`).join("")
             + `<span class="legend-item"><span class="swatch dashed" style="border-top-color:#dc2626"></span>保管容量 (6,884体)</span>`;
-    note = `※ 2011年6月〜${lastSec ? lastSec[0] : "-"}（${sec.length}週）。水処理に伴い使用済吸着塔・HICが継続的に蓄積（最新 ${lastSec ? fmtInt(lastSec[9]) : "-"} 体／容量 6,884 体＝占有率約 89%）。`;
+    note = `※ 2011年6月〜${lastSec ? lastSec[0] : "-"}（${sec.length}週）。水処理に伴い使用済吸着塔・HICが継続的に蓄積（最新 ${lastSec ? fmtInt(lastSec[9]) : "-"} 体／容量 6,884 体＝占有率約 ${lastSec ? (lastSec[9] / 6884 * 100).toFixed(0) : "-"}%）。`;
   } else {
     series = [
       {name: "濃縮廃液 (m³)", color: "#dc2626", connect: true, radius: 1.4, width: 2.0, points: wd.filter(r => r[2] != null).map(r => ({x: Date.parse(r[0]), y: r[2], tip: `${r[0]} | 濃縮廃液: ${fmtInt(r[2])} m³ (容量 ${fmtInt(r[7]||10300)} m³)`}))},
@@ -2385,7 +2387,7 @@ function renderPlantWaste() {
     ];
     legHtml = `<span class="legend-item"><span class="swatch" style="background:#dc2626"></span>濃縮廃液（m³・水位計0%以上）</span>`
             + `<span class="legend-item"><span class="swatch" style="background:#7c3aed"></span>AREVA 廃スラッジ（m³）</span>`;
-    note = `※ 濃縮廃液（最新 ${lastWd ? fmtInt(lastWd[2]) : "-"} m³、DS約100m³含め占有率91%）とAREVA廃スラッジ（最新 ${lastSec ? fmtInt(lastSec[1]) : "-"} m³、占有率74%）の長期保管推移。`;
+    note = `※ 濃縮廃液（最新 ${lastWd ? fmtInt(lastWd[2]) : "-"} m³、DS約100m³含め占有率${lastWd ? ((lastWd[2] + 100) / 10300 * 100).toFixed(0) : "-"}%）とAREVA廃スラッジ（最新 ${lastSec ? fmtInt(lastSec[1]) : "-"} m³、占有率${lastSec ? (lastSec[1] / 700 * 100).toFixed(0) : "-"}%）の長期保管推移。`;
   }
   const wasteTitles = {
     solid_all: "固体廃棄物 保管量の推移（瓦礫類・伐採木・使用済保護衣等、m³）",
@@ -2560,7 +2562,7 @@ function renderPlantReactor() {
       lastV = v; lastW = pp.weeks[i];
       pts.push({x: Date.parse(pp.weeks[i]), y: v, tip: `${pp.weeks[i]}週 | ${lbl} ${mLbl}: ${fmtNum(v, 2)} ${uStr}`});
     }
-    series.push({name: lbl, color: col, connect: true, radius: 1.4, points: pts});
+    series.push({name: lbl, color: col, connect: true, radius: 1.4, maxGapDays: 35, points: pts});
     kpis.push(`<div class="mini-kpi"><div class="lbl">${lbl} 最新 (${lastW})</div><div class="val" style="color:${col}">${lastV !== null ? fmtNum(lastV, 1) : "-"} <span style="font-size:0.72rem;color:var(--muted)">${uStr}</span></div></div>`);
   }
   $("plReactorKpis").innerHTML = kpis.join("");

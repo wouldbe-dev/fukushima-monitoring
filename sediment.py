@@ -42,10 +42,14 @@ def parse(b):
                 out.append([m[1],d,site,v,uid])
     return out
 def stored():
-    return json.loads((CACHE if CACHE.exists() else BASE).read_bytes())
+    # 公開済みの版と手元の控えのうち、原表ごとに件数の多い方を使う
+    table=json.loads(BASE.read_bytes())
+    for u,rows in (json.loads(CACHE.read_bytes()) if CACHE.exists() else {}).items():
+        if len(rows)>=len(table.get(u,[])):table[u]=rows
+    return table
 def update_sediment():
     table=stored()
-    errors=[]
+    errors=[];loaded=0
     now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     for y in ['index',now.year-1-int(now.month<4)]:
         url=f'https://www.tepco.co.jp/decommission/data/daily_analysis/drainage_channel/{y}-j.html'
@@ -59,7 +63,7 @@ def update_sediment():
             u=urljoin(url,a['href'])
             if not u.startswith('https://www.tepco.co.jp/decommission/data/daily_analysis/csv/'):continue
             try:
-                rows=parse(request(u))
+                rows=parse(request(u));loaded+=1
                 if not {(*r[:3],r[4]) for r in table.get(u,[])}<={(*r[:3],r[4]) for r in rows}:raise ValueError('incomplete')
                 if rows:table[u]=rows
             except Exception as e:errors.append([u,str(e)])
@@ -68,6 +72,7 @@ def update_sediment():
     tmp.write_text(json.dumps(table,ensure_ascii=False),encoding='utf8');tmp.replace(CACHE)
     CACHE.with_name('sediment_status.json').write_text(json.dumps([str(now.date()),errors],ensure_ascii=False),encoding='utf8')
     print('sediment',len(table),'sources',len(errors),'issues')
+    if errors and not loaded:raise RuntimeError('底土・排出水の原表を取得できません。前回の値を保持します')
 def get_inputs():
     table=stored()
     flow=json.loads(next((ROOT/p/'parsed_drain_flow.json') for p in ['cache','data'] if (ROOT/p/'parsed_drain_flow.json').exists()).read_bytes())['records']

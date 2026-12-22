@@ -15,13 +15,18 @@ def mix(pair,w):
 def save(p,header,data):
     with p.open('w',encoding='utf-8-sig',newline='') as f:
         w=csv.writer(f);w.writerow(header.split());w.writerows(data)
+def rain_ref():
+    """構内雨量 日付→[mm,週報YYMMDD]。固定表に無い日は、週報から読んだ値で補う"""
+    table=json.loads((ROOT/'mono-rain.json').read_bytes())
+    for d,v in read('parsed_drain_flow.json').get('rain',{}).items():table.setdefault(d,v)
+    return table
 def ratio(a,b):return 100*a/b if b and a is not None else None
 
 def make(folder,sea,ch="物揚場排水路",inputs=None):
     def rows(name):
         with (folder/name).open(encoding='utf-8-sig',newline='') as f:return list(csv.reader(f))[1:]
     rain={r[0]:float(r[3]) for r in rows('exchange-daily.csv') if r[3]}
-    ref=json.loads((ROOT/'mono-rain.json').read_bytes())
+    ref=rain_ref()
     site={d:r[0] for d,r in ref.items()}
     mono=ch=='物揚場排水路'
     if inputs is None:
