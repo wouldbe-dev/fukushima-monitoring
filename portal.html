@@ -130,7 +130,7 @@ main:focus{outline:none}
 </style>
 </head>
 <body>
-<header class="mast"><div class="mast-inner"><a class="brand" href="#0" aria-label="福島第一モニタリング トップ"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="2"><path d="M8 22q4-3 10 0t10 0M8 27q4-3 10 0t10 0"/><path d="M10 17v-5m7 5V7m7 10v-7" stroke="#a0f5ce" stroke-width="3"/></g></svg>福島第一モニタリング</a><nav class="utility" aria-label="サイト全体ナビ"><a href="#0" data-nav="portal">トップ</a><a href="Integrated-dashboard.html" data-nav="dashboard">ダッシュボード</a><a href="water.html" data-nav="water">水質・水位</a><a href="shore.html" data-nav="shore">港湾収支</a><a href="Fukushima-Coast-3D.html" data-nav="coast">3D構造</a><a href="#7" data-nav="csv">調査・CSV</a></nav></div></header>
+<header class="mast"><div class="mast-inner"><a class="brand" href="#0" aria-label="福島第一モニタリング トップ"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="currentColor"/><g fill="none" stroke="white" stroke-linecap="round" stroke-width="2"><path d="M8 22q4-3 10 0t10 0M8 27q4-3 10 0t10 0"/><path d="M10 17v-5m7 5V7m7 10v-7" stroke="#a0f5ce" stroke-width="3"/></g></svg>福島第一モニタリング</a><nav class="utility" aria-label="サイト全体ナビ"><a href="#0" data-nav="portal">トップ</a><a href="Integrated-dashboard.html" data-nav="dashboard">ダッシュボード</a><a href="water.html" data-nav="water">水質・水位</a><a href="shore.html" data-nav="shore">港湾収支</a><a href="Fukushima-Coast-3D.html" data-nav="coast">3Dマップ</a><a href="#7" data-nav="csv">調査・CSV</a></nav></div></header>
 <main id="view" tabindex="-1"></main>
 
 <script>
@@ -153,7 +153,7 @@ north56:[3,'5・6号機の地下水と港内負荷','Fukushima-Coast-3D.html#gw'
 whole3d:[3,'敷地全体の3D','Fukushima-Coast-3D.html#whole','概略図','タンク・建物・排水路・採水点・線量計を重ね、地点ごとの推移を表示。'],
 under3d:[3,'遮水壁・サブドレン・地下水バイパス','Fukushima-Coast-3D.html#under','概略図','陸側遮水壁の全周、くみ上げ井戸、バイパス配管の位置関係と濃度の推移。'],
 geo3d:[3,'地質断面と地下構造','Fukushima-Coast-3D.html#geo','概略図','東電の東西・南北断面から地層を立体に配置し、水の通しやすさと建屋・遮水壁の深さを比較。'],
- coast:[3,'1〜6号機・専用港の地下構造','Fukushima-Coast-3D.html','概念図','5・6号機の地下部と専用港、希釈設備から沖合の放水口まで。'],
+ coast:[3,'海側と沖合の3D','Fukushima-Coast-3D.html#all','概念図','5・6号機の地下部と専用港、希釈設備から沖合の放水口まで。'],
 three:[3,'1〜4号機の地下構造',model,'推定値','建屋、トレンチ、遮水壁、観測孔の位置関係。'],
 map3d:[1,'観測地図の濃度柱（試作）','map3d.html','実測値','5図面でCs-137を比較。2026年9〜11月の保存版。各月の最終報告値を対数表示し、月平均ではありません。'],
 wide:[4,'海水交換率と港湾の濃度分布',wide,'算出値','港内外の月平均濃度を3Dで比較。海水交換率の設定は経路別収支と地下水の逆算にも反映します。'],
@@ -243,7 +243,7 @@ function home(){
   ['water.html','📈','水質・水位 横断時系列検索','2013〜最新','護岸原表(2019〜)・サブドレン・建屋・水位など270超の系列を自由に重ね比較。']
  ];
  const tools3d=[
-  ['Fukushima-Coast-3D.html','敷地全体・地下・専用港 広域3D','敷地全体、遮水壁とサブドレン、地質断面、放水設備、専用港をタブで切り替えて見る立体概念図。'],
+  ['Fukushima-Coast-3D.html','福島第一 3Dマップ','敷地全体、地下と遮水壁、5・6号機、排水路、専用港、放水設備をタブで切り替えて見る立体概念図。'],
   ['Fukushima-1F-3D.html','1〜4号機 護岸・観測孔 3D','海側遮水壁・護岸観測孔の配置と地下水濃度の3D推定表示。'],
   ['shore.html','月別 港湾収支・感度解析','交換率・ND条件・外海戻り・海底被覆の仮定を変えて収支への影響を検証。']
  ];
@@ -279,7 +279,7 @@ function home(){
  v.innerHTML='<section class="overlook"><div class="hero-copy"><div class="eyebrow">福島第一原子力発電所</div>'+
  head('環境モニタリング 総合ポータル')+
  '<p>東京電力などの公表値を集め、海水・地下水・汚染水・設備・魚介類の推移と、敷地や地下の立体図をまとめています。</p>'+
- '<div class="launch"><a href="Integrated-dashboard.html">統合ダッシュボードを開く'+arrow+'</a><a href="Fukushima-Coast-3D.html">3D 地下構造を見る'+arrow+'</a></div></div>'+
+ '<div class="launch"><a href="Integrated-dashboard.html">統合ダッシュボードを開く'+arrow+'</a><a href="Fukushima-Coast-3D.html">3Dマップを見る'+arrow+'</a></div></div>'+
  '<div class="sketch">'+overviewDrawing()+'</div></section>'+
  '<div class="kpi-strip">'+
   '<a class="kpi-card" href="Integrated-dashboard.html#seaside_map"><small>海側・地下の観測地点</small><strong>'+D.sites+' 地点</strong></a>'+

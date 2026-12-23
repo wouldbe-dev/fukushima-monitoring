@@ -91,7 +91,7 @@ def coastal_view(folder,viewer):
     if 'id="wideCoast"' not in page:
         tag='<nav id="views">'
         assert tag in page
-        page=page.replace(tag,tag+"""<button id="wideCoast" style="background:#09695e;color:white" onclick="location.href='Fukushima-Coast-3D.html'">広域 1〜6号機・港</button>""",1)
+        page=page.replace(tag,tag+"""<button id="wideCoast" style="background:#09695e;color:white" onclick="location.href='Fukushima-Coast-3D.html'">敷地全体の3Dマップ</button>""",1)
         viewer.write_text(page,encoding="utf8")
 
 def build(folder,failed=()):

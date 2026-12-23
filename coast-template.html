@@ -1,16 +1,17 @@
 <!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>福島第一 ｜ 地下構造と専用港 3D</title>
+<title>福島第一 3Dマップ ｜ 敷地・地下・専用港</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#183943;font:14px/1.6 "Yu Gothic UI",Meiryo,sans-serif}button,select,input{font:inherit;cursor:pointer;accent-color:#067367}button,a{color:inherit}button{background:white;border:1px solid #cbdad8;padding:6px 11px;border-radius:6px;font-weight:600}button:hover,button:focus-visible{background:#e0f4ed;color:#054e4e}button[aria-pressed=true]{background:#087267;color:white;border-color:#087267}header,nav,.row,.legend{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header{padding:14px 22px;background:#102f40;color:white;justify-content:space-between}h1{font-size:20px;letter-spacing:.04em;margin:0}header small{color:#8adecf;letter-spacing:.1em}header a{font-size:13px;color:#cff4ed}nav{padding:10px 16px;background:#fff;border-bottom:1px solid #cbdad8}main{display:grid;grid-template-columns:minmax(0,1fr) 304px;min-height:510px;height:calc(100dvh - 141px)}article{min-width:0;display:flex;flex-direction:column}#stage{position:relative;overflow:hidden;flex:1;background:radial-gradient(ellipse at 50% 35%,#214961,#0b2133);isolation:isolate}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#controls,#north,#bar,#legend,#labels{position:absolute;z-index:2}#controls{right:12px;top:14px;display:grid;gap:5px}#controls button{font-size:13px;padding:6px 8px;background:#112e41ed;color:white;border-color:#7697a4}#controls button:hover{background:#167b76}#north{left:18px;top:18px;width:44px;height:44px;display:grid;place-items:center;color:white;background:#0a202f88;border-radius:50%;border:1px solid #9fbdc8}#arrow{color:#95e9df;line-height:1.15;text-align:center;font-weight:bold}#labels{inset:0;pointer-events:none}.pin{position:absolute;pointer-events:auto;white-space:nowrap;line-height:1.3;color:#f5ffff;font-weight:600;font-size:12px;padding:4px 7px;border-radius:4px;background:#0c2739f0;border:1px solid #85adb7;transform:translate(-50%,-100%);box-shadow:0 1px 6px #0814213d}.pin:after{position:absolute;content:"";left:50%;top:100%;width:1px;height:var(--stem);background:#f3fcffb5}.pin[data-s=route]{color:#ffda95;border-color:#eeae57}.pin[aria-pressed=true]{color:#112d3a;background:#fff2bd;border-color:#fff2bd}.pin:hover{color:#0f3448}
-#bar,#legend{bottom:12px;color:white;font-size:12px;background:#0b2336c9;border-radius:5px;padding:5px 9px}#bar{left:14px}#line{height:5px;border:1px solid white;border-top:0}#legend{right:12px}i{display:inline-block;width:12px;height:8px;margin:0 5px 0 2px;border-radius:2px}.row{justify-content:space-between;padding:9px 15px;font-size:12px}aside{overflow:auto;background:#fff;padding:17px 19px;border-left:1px solid #d1dddd}h2,h3,p{margin:0 0 9px}h2{font-size:19px}h3{font-size:14px}#type{font-size:12px;font-weight:bold;color:#007668}#desc{min-height:84px}#qual{background:#edf4f3;font-size:12px;padding:10px;border-left:3px solid #619c97;color:#36565c}hr{border:0;border-bottom:1px solid #dbe6e5;margin:15px 0}aside label{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 0}input[type=range]{width:105px}input[type=checkbox]{width:16px;height:16px}#layers{display:grid;grid-template-columns:1fr 1fr}#layers label{white-space:nowrap}summary{cursor:pointer;color:#00665f;font-weight:bold}details{font-size:13px}details a{display:block;margin:7px 0;color:#046865}#chain{display:flex;flex-wrap:wrap;gap:5px}#chain button{font-size:12px;padding:4px 7px}#note{color:#57727b;font-size:12px}#cut{display:none}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#183943;font:14px/1.6 "Yu Gothic UI",Meiryo,sans-serif}button,select,input{font:inherit;cursor:pointer;accent-color:#067367}button,a{color:inherit}button{background:white;border:1px solid #cbdad8;padding:6px 11px;border-radius:6px;font-weight:600}button:hover,button:focus-visible{background:#e0f4ed;color:#054e4e}button[aria-pressed=true]{background:#087267;color:white;border-color:#087267}header,nav,.row,.legend{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header{padding:14px 22px;background:#102f40;color:white;justify-content:space-between}h1{font-size:20px;letter-spacing:.04em;margin:0}header small{color:#8adecf;letter-spacing:.1em}header a{font-size:13px;color:#cff4ed}nav{padding:10px 16px;background:#fff;border-bottom:1px solid #cbdad8}main{display:grid;grid-template-columns:minmax(0,1fr) 304px;grid-template-rows:minmax(0,1fr);flex:1 0 510px;min-height:0}article{min-width:0;display:flex;flex-direction:column}#stage{position:relative;overflow:hidden;flex:1;background:radial-gradient(ellipse at 50% 35%,#214961,#0b2133);isolation:isolate}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#controls,#north,#bar,#legend,#labels{position:absolute;z-index:2}#controls{right:12px;top:14px;display:grid;gap:5px}#controls button{font-size:13px;padding:6px 8px;background:#112e41ed;color:white;border-color:#7697a4}#controls button:hover{background:#167b76}#north{left:18px;top:18px;width:44px;height:44px;display:grid;place-items:center;color:white;background:#0a202f88;border-radius:50%;border:1px solid #9fbdc8}#arrow{color:#95e9df;line-height:1.15;text-align:center;font-weight:bold}#labels{inset:0;pointer-events:none}.pin{position:absolute;pointer-events:auto;white-space:nowrap;line-height:1.3;color:#f5ffff;font-weight:600;font-size:12px;padding:4px 7px;border-radius:4px;background:#0c2739f0;border:1px solid #85adb7;transform:translate(-50%,-100%);box-shadow:0 1px 6px #0814213d}.pin:after{position:absolute;content:"";left:50%;top:100%;width:1px;height:var(--stem);background:#f3fcffb5}.pin[data-s=route]{color:#ffda95;border-color:#eeae57}.pin[aria-pressed=true]{color:#112d3a;background:#fff2bd;border-color:#fff2bd}.pin:hover{color:#0f3448}
+#bar,#legend{bottom:12px;color:white;font-size:12px;background:#0b2336c9;border-radius:5px;padding:5px 9px}#bar{left:14px}#line{height:5px;border:1px solid white;border-top:0}#legend{right:12px}i{display:inline-block;width:12px;height:8px;margin:0 5px 0 2px;border-radius:2px}.row{justify-content:space-between;padding:9px 15px;font-size:12px}aside{overflow:auto;background:#fff;padding:17px 19px;border-left:1px solid #d1dddd}h2,h3,p{margin:0 0 9px}h2{font-size:19px}h3{font-size:14px}#type{font-size:12px;font-weight:bold;color:#007668}#desc{min-height:84px}#qual{background:#edf4f3;font-size:12px;padding:10px;border-left:3px solid #619c97;color:#36565c}hr{border:0;border-bottom:1px solid #dbe6e5;margin:15px 0}aside label{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 0}input[type=range]{width:105px}input[type=checkbox]{width:16px;height:16px}#layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}#layers label{align-items:flex-start;line-height:1.35}#layers input{flex:none}summary{cursor:pointer;color:#00665f;font-weight:bold}details{font-size:13px}details a{display:block;margin:7px 0;color:#046865}#chain{display:flex;flex-wrap:wrap;gap:5px}#chain button{font-size:12px;padding:4px 7px}#note{color:#57727b;font-size:12px}#cut{display:none}
 #siteNavBar{background:#0c222e;border-bottom:1px solid #264756;color:#edf6fa}#siteNavBar[hidden]{display:none}#siteNavBar .snav-inner{padding:0 22px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}#siteNavBar .snav-brand{font-weight:700;font-size:15px;color:#edf6fa;text-decoration:none}#siteNavBar .snav-links{display:flex;gap:4px;flex-wrap:wrap}#siteNavBar .snav-links a{color:#c2e2e8;text-decoration:none;font-size:13px;font-weight:600;padding:5px 10px;border-radius:7px}#siteNavBar .snav-links a:hover{background:#173947;color:#fff}#siteNavBar .snav-links a.active{background:#0d7a6e;color:#fff}
-body:has(#siteNavBar:not([hidden])) main{height:calc(100dvh - 185px)}
-@media(max-width:830px){header{padding:10px 12px}h1{font-size:17px}nav{flex-wrap:nowrap;overflow:auto;padding:8px}nav button{white-space:nowrap;font-size:13px;padding:6px 9px}main,body:has(#siteNavBar:not([hidden])) main{display:block;height:auto}article{height:62dvh;min-height:410px}aside{border:none;overflow:visible}#legend{font-size:10px;right:5px}#bar{left:5px;font-size:10px}#desc{min-height:0}#controls button{font-size:11px}.pin{font-size:11px}#north{top:11px;left:10px}#controls{top:9px;right:7px}.row{padding:5px 9px}#note{display:none}}
+body{display:flex;flex-direction:column;height:100dvh}#tabs{padding-bottom:7px;border-bottom:0}#views{padding:0 16px 10px}#views button{font-size:13px;padding:3px 10px;border-radius:14px}
+@media(max-width:830px){header{padding:10px 12px}h1{font-size:17px}body{display:block;height:auto}#tabs{padding:8px 8px 6px;gap:5px}#views{padding:0 8px 8px;gap:5px}nav button{white-space:nowrap;font-size:13px;padding:6px 9px}main{display:block}article{height:62dvh;min-height:410px}aside{border:none;overflow:visible}#legend{font-size:10px;right:5px}#bar{left:5px;font-size:10px}#desc{min-height:0}#controls button{font-size:11px}.pin{font-size:11px}#north{top:11px;left:10px}#controls{top:9px;right:7px}.row{padding:5px 9px}#note{display:none}}
 </style>
-<nav id="siteNavBar" aria-label="サイト全体ナビ" hidden><div class="snav-inner"><a class="snav-brand" href="index.html#0">福島第一モニタリング</a><div class="snav-links"><a href="index.html#0">トップ</a><a href="Integrated-dashboard.html">ダッシュボード</a><a href="water.html">水質・水位</a><a href="shore.html">港湾収支</a><a class="active" href="Fukushima-Coast-3D.html">3D構造</a><a href="index.html#7">調査・CSV</a></div></div></nav><script>if(window.self===window.top){document.getElementById('siteNavBar').hidden=false;}</script>
-<header><div><small>福島第一原子力発電所　／　広域概念図</small><h1>地下構造と専用港　3D</h1></div><a id="local" href="Fukushima-1F-3D.html">1〜4号機の詳細・観測孔へ ↗</a></header>
-<nav id="tabs" aria-label="表示範囲"></nav>
+<nav id="siteNavBar" aria-label="サイト全体ナビ" hidden><div class="snav-inner"><a class="snav-brand" href="index.html#0">福島第一モニタリング</a><div class="snav-links"><a href="index.html#0">トップ</a><a href="Integrated-dashboard.html">ダッシュボード</a><a href="water.html">水質・水位</a><a href="shore.html">港湾収支</a><a class="active" href="Fukushima-Coast-3D.html">3Dマップ</a><a href="index.html#7">調査・CSV</a></div></div></nav><script>if(window.self===window.top){document.getElementById('siteNavBar').hidden=false;}</script>
+<header><div><small>敷地・地下・専用港・放水設備の概略図</small><h1>福島第一 3Dマップ</h1></div><a id="local" href="Fukushima-1F-3D.html">1〜4号機の詳細・観測孔へ ↗</a></header>
+<nav id="tabs" aria-label="表示する場所"></nav>
+<nav id="views" aria-label="見る内容"></nav>
 <main><article><div id="stage">
 <div id="labels"></div><div id="north"><div id="arrow">▲<br>N</div></div>
 <div id="controls"><button id="plus" aria-label="拡大">＋</button><button id="minus" aria-label="縮小">−</button><button id="topView">平面</button><button id="home">復帰</button></div>
@@ -188,23 +189,26 @@ const info={
 };
 
 const views={
- whole:["敷地全体",-150,420,18,4,52,3300,2150,2,'whole'],
- under:['遮水壁・サブドレン',10,200,8,28,34,800,560,2,'under'],
+ whole:['全体',-150,420,18,4,52,3300,2150,2,'whole'],
+ under:['遮水壁とサブドレン',10,200,8,28,34,800,560,2,'under'],
  geo:['地質断面',-90,330,-16,142,24,1750,900,6,'geo'],
- all:['全域',-458,-307,0,25,45,2220,1710,2,'all'],
- five:['5・6号機',-836,88,0,15,44,558,426,2,'base'],
- north:['専用港北端',-880,-10,0,4,59,816,560,2,'northEnd'],
- budget:['排水路・収支',-295,85,4,5,56,1540,920,3,'budget'],
+ all:['海側と沖合',-458,-307,0,25,45,2220,1710,2,'all'],
+ five:['建屋と地下',-836,88,0,15,44,558,426,2,'base'],
+ north:['港の北端と北側海岸',-880,-10,0,4,59,816,560,2,'northEnd'],
+ budget:['排水路と護岸の収支',-295,85,4,5,56,1540,920,3,'budget'],
  mono:['物揚場排水路',-500,143,7,8,60,616,520,3,'mono'],
- quay:['物揚場・壁外',-130,-12,0,7,52,1240,660,4,'quay'],
- gw:['地下水・寄与率',-835,122,0,6,55,545,464,4,'gw'],
- land:['地形・高低差',-425,180,8,180,27,1900,780,6,'upland'],
- site:['取水・希釈',-833,-15,0,17,40,362,248,2,'mix'],
- port:['専用港・港口',-369,-297,0,3,63,1540,968,2,'mouth'],
- section:['放水トンネル縦断',-795,-520,-15,90,0,1190,360,8,'tube'],
+ quay:['物揚場と遮水壁の外',-130,-12,0,7,52,1240,660,4,'quay'],
+ gw:['地下水と寄与率',-835,122,0,6,55,545,464,4,'gw'],
+ land:['地形の高低差',-425,180,8,180,27,1900,780,6,'upland'],
+ site:['取水と希釈',-833,-15,0,17,40,362,248,2,'mix'],
+ port:['港と港口',-369,-297,0,3,63,1540,968,2,'mouth'],
+ section:['トンネルの縦断',-795,-520,-15,90,0,1190,360,8,'tube'],
  end:['海底放水口',-807,-966,-12,63,25,305,204,4,'outlet'],
- old:['1〜4号機',0,25,0,-13,42,690,400,2,'old']
+ old:['1〜4号機の建屋',0,25,0,-13,42,690,400,2,'old']
 };
+// Six main tabs; each opens its first view and lists the rest in the second row.
+const groups={'敷地全体':['whole','all','land'],'地下・遮水壁':['under','geo','old'],'5・6号機':['five','gw'],'排水路・物揚場':['budget','mono','quay'],'専用港':['port','north'],'放水設備':['site','section','end']};
+const groupOf=key=>Object.keys(groups).find(g=>groups[g].includes(key));
 const cut=new T.Group();world.add(cut);
 function slice(arr,col,a=1){let shape=new T.Shape(arr.map(([z,y])=>new T.Vector2(-z,y)));let o=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:col,opacity:a,transparent:a<1,side:T.DoubleSide}));o.rotation.y=Math.PI/2;o.position.x=-885;o.position.z=224;cut.add(o)}
 slice([[-1330,0],[-232,0],[-232,-6],[-510,-8],[-745,-12],[-1330,-12]],0x217da2);
@@ -253,10 +257,11 @@ pin('ice','陸側遮水壁',30,8.6,249,'under','uIce');pin('ice','陸側遮水�
 for(let [i,k] of ['intake','pump','mix','shaft','tube','outlet'].entries()){
  let b=document.createElement('button');b.textContent=(i+1)+' '+['取水','移送','希釈','立坑','トンネル','放水口'][i];b.dataset.id=k;b.onclick=()=>{go(i<4?'site':i===4?'section':'end');select(k)};$('chain').append(b)
 }
-for(let k in views){let b=document.createElement('button');b.textContent=views[k][0];b.dataset.key=k;b.onclick=()=>go(k);$('tabs').append(b)}
+for(let g in groups){let b=document.createElement('button');b.textContent=g;b.onclick=()=>go(groups[g][0]);$('tabs').append(b)}
+for(let k of Object.values(groups).flat()){let b=document.createElement('button');b.textContent=views[k][0];b.dataset.key=k;b.onclick=()=>go(k);$('views').append(b)}
 function select(id){
  chosen=id;let [name,desc,q]=info[id];$('title').textContent=name;$('desc').textContent=desc;$('qual').textContent=q;
- $('type').textContent=current==='section'?'模式縦断　／　鉛直強調':'広域 3D　／　'+views[current][0];
+ $('type').textContent=current==='section'?'模式縦断　／　鉛直強調':groupOf(current)+'　／　'+views[current][0];
  for(let b of $('chain').children)b.setAttribute('aria-pressed',b.dataset.id===id);
  for(let m of marks)m.b.setAttribute('aria-pressed',m.id===id&&id!=='gw');
  document.querySelector('aside').scrollTop=0;draw()
@@ -268,9 +273,10 @@ function go(key){
  s.checked=!(['uGeo','uFence','uBase'].includes(g)&&!(key==='geo'&&g==='uGeo')||key==='geo'&&!['uGeo','below','water','terrain','uIce','uSea','uSub','uBypass','names'].includes(g)||key==='under'&&!['below','water','terrain','uIce','uSea','uSub','uBypass','sPoint','names'].includes(g)||(key==='five'||key==='land')&&g==='above'||key==='land'&&['route','below'].includes(g)||key==='quay'&&['above','route'].includes(g)||key==='budget'&&['route','below'].includes(g)||key==='mono'&&['above','route','below'].includes(g)||key==='gw'&&['above','below','route'].includes(g)||key==='section'&&['above','below'].includes(g));s.disabled=key==='section'&&['above','below'].includes(g);
  }
  $('fade').disabled=key==='section';$('topView').disabled=key==='section';$('north').hidden=key==='section';$('north').style.display=key==='section'?'none':'grid';
- for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.key===key);
+ for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.textContent===groupOf(key));
+ for(let b of $('views').children){b.hidden=!groups[groupOf(key)].includes(b.dataset.key);b.setAttribute('aria-pressed',b.dataset.key===key)}
  document.querySelector('.row span').textContent=key==='section'?'陸側 → 沖合　｜　ドラッグで移動・スクロールで拡大':'ドラッグで回転・右ドラッグで移動・スクロールで拡大';
- $('gPanel').hidden=key!=='budget';$('mPanel').hidden=key!=='mono';$('northPanel').hidden=key!=='gw';$('qPanel').hidden=key!=='quay';$('ordinary').hidden=$('legend').hidden=['gw','quay','mono','budget','whole','under','geo'].includes(key);$('sPanel').hidden=!siteOn();select(id);if(siteOn()){$('sGroup').value='';siteFill();siteReset()}if(key==='budget')window.gwRefresh();if(key==='mono')mUpdate();if(key==='quay')qUpdate()
+ $('gPanel').hidden=key!=='budget';$('mPanel').hidden=key!=='mono';$('northPanel').hidden=key!=='gw';$('qPanel').hidden=key!=='quay';$('ordinary').hidden=$('legend').hidden=['gw','quay','mono','budget','whole','under','geo'].includes(key);$('sPanel').hidden=!siteOn();$('sType').textContent=groupOf(key)+'　／　概略配置';select(id);if(siteOn()){$('sGroup').value='';siteFill();siteReset()}if(key==='budget')window.gwRefresh();if(key==='mono')mUpdate();if(key==='quay')qUpdate()
 }
 function draw(){
  if(!w||!h||!current)return;
@@ -344,5 +350,5 @@ can.onpointerup=e=>{
 /*GW_SCRIPT*/
 /*SITE_JS*/
 function resize(){w=stage.clientWidth;h=stage.clientHeight;for(const m of marks)m.size=null;renderer.setSize(w,h);draw()}
-new ResizeObserver(resize).observe(stage);resize();const budgetDeepLink=location.hash.slice(1);go(['sea','branch'].includes(budgetDeepLink)?'budget':Object.hasOwn(views,budgetDeepLink)?budgetDeepLink:'all');if(['sea','branch'].includes(budgetDeepLink))window.gwStudy(budgetDeepLink);
+new ResizeObserver(resize).observe(stage);resize();const budgetDeepLink=location.hash.slice(1);go(['sea','branch'].includes(budgetDeepLink)?'budget':Object.hasOwn(views,budgetDeepLink)?budgetDeepLink:'whole');if(['sea','branch'].includes(budgetDeepLink))window.gwStudy(budgetDeepLink);
 </script></html>
