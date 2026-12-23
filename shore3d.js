@@ -6,7 +6,7 @@ const layer=(y,h,color)=>{
 };
 const old=layer(-6.6,.55,0x78c3c7),deposit=layer(-6.08,.48,0xb58452),sand=layer(-5.64,.4,0xecd49b),cap=layer(-5.34,.2,0x75e4c4);
 const upper=layer(-5.15,.12,0xe4b16c);
-const strata=layer(-27,.6,0x736f9d);
+const strata=layer(-23.6,.6,0x736f9d);
 strata.position.z=-87;strata.material.opacity=.24;
 let selected=null;
 const markers=new T.Group();world.add(markers);

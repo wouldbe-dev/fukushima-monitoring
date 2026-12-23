@@ -43,7 +43,7 @@ renderer.setPixelRatio(Math.min(2,devicePixelRatio));stage.append(renderer.domEl
 scene.add(world,new T.HemisphereLight(0xe8f8ff,0x99aabd,1.6));
 const sun=new T.DirectionalLight(0xfff4de,1.75);sun.position.set(-400,900,250);scene.add(sun);
 const layers={},switches={},marks=[],targets=[],surfaces=[];
-for(const [k,label] of Object.entries({above:'地上建屋',below:'地下構造',port:'港・防波堤',route:'放水系統',water:'海面',terrain:'地盤・海底',uIce:'陸側遮水壁',uSub:'サブドレン',uBypass:'地下水バイパス',uGeo:'地質断面',uBase:'砂岩層の下面（推定）',sTank:'タンク',sBuild:'建物・道路',sWaste:'廃棄物の保管エリア',sDrain:'排水路',sPoint:'採水点・線量計',sLine:'敷地境界',names:'地名・設備名'})){
+for(const [k,label] of Object.entries({above:'地上建屋',below:'地下構造',port:'港・防波堤',route:'放水系統',water:'海面',terrain:'地盤・海底',uIce:'陸側遮水壁',uSea:'海側遮水壁',uSub:'サブドレン',uBypass:'地下水バイパス',uGeo:'地質断面',uFence:'海側遮水壁沿いの断面',uBase:'砂岩層の下面（推定）',sTank:'タンク',sBuild:'建物・道路',sWaste:'廃棄物の保管エリア',sDrain:'排水路',sPoint:'採水点・線量計',sLine:'敷地境界',names:'地名・設備名'})){
  let g=layers[k]=new T.Group();world.add(g);g.name=label;
  let l=document.createElement('label'),b=switches[k]=document.createElement('input');b.type='checkbox';b.checked=true;l.append(b,label);$('layers').append(l);b.onchange=()=>{g.visible=b.checked;draw()}
 }
@@ -72,7 +72,7 @@ const localParts=/*LOCALPARTS*/;
 for(let [group,parts] of localParts)for(let [x,z,w,d,l,h,r,kind,c,a] of parts){
  let g=group==='building'||group==='aux'?'above':layers[group]?group:'below';
  if(group==='building'&&h<=10)g='below';
- box(g,x,z,w,d,l-1.44,h-1.44,c,{uIce:'ice',uSub:'sub'}[g]||'old',a,r,kind==='round'?cyl:kind==='arch'?archGeometry(d/(2*(h-l)),1):cube)
+ box(g,x,z,w,d,l-1.44,h-1.44,c,{uIce:'ice',uSub:'sub',uSea:'sea'}[g]||'old',a,r,kind==='round'?cyl:kind==='arch'?archGeometry(d/(2*(h-l)),1):cube)
 }
 
 // Read from GSI std and seamlessphoto, zoom 16. Origin relative to tile 58442/25411.
@@ -163,6 +163,7 @@ const info={
  all:['福島第一の海側全域','1〜4号機の護岸から北側の5・6号機、専用港の港口、沖合の海底放水口までを一望できます。地図上の名称を選ぶと解説が切り替わります。','水色は希釈用海水、橙は希釈後の放水経路。紫は主に5・6号機の地下部です。'],
  under:['遮水壁・サブドレン・地下水バイパス','',''],
  geo:['地質断面','',''],
+ sea:['海側遮水壁（鋼管矢板）','海との境に鋼管矢板594本を並べた、全長約780 mの壁です。長さは約21〜26 mで、下端は互層部の下面より約1.5〜2 m深く、泥質部の中で止まっています。','平面の線と上端・下端は東電の2016年8月の図から読み取りました。深さの読み取り誤差は0.5 m前後です。'],
  ice:['陸側遮水壁（凍土壁）','1〜4号機の建屋を囲む凍土の壁です。東電の公表値は延長約1,500 m、深さ約30 m。平面の線は2026年11月の図から読み取りました。','上端と下端は一律の模式値。凍結管の間隔は省略し、凍結の状態は示していません。'],
  sub:['サブドレン','建屋まわりの地下水をくみ上げる井戸です。黄は海側、緑は山側、赤は隣り合う井戸をつなぐ横引き管です。','底の深さは、ポンプの停止水位 T.P.−0.65 m を下回る所までの模式値です。'],
  bypass:['地下水バイパス','建屋の山側、高台にある12本の揚水井で地下水をくみ上げ、一時貯留タンクで水質を確かめてから海へ流す設備です。配管の経路は東電の2014年5月の図からの概略です。','揚水井の深さは公表図で確認できず、T.P.8 mまでの模式表示です。配管の現況は未確認。'],
@@ -246,9 +247,9 @@ pin('upland','背後の高台　約30〜35 m',-380,32,396,'land','terrain');
 pin('upland','5・6号機盤　11.564 m',-845,11.56,136,'land','terrain');
 pin('upland','1〜4号機盤　約8.6 m',38,8.56,120,'land','terrain');
 pin('upland','護岸　約2.5 m',-536,2.5,-8,'land','terrain');
-for(const [n,x] of [['5・6号機',-845],['1〜4号機',150]]){pin('old',n,x,14,100,'geo','names');marks.at(-1).vis=()=>x>0||geoFace()!=='a'}
+for(const [n,x] of [['5・6号機',-845],['1〜4号機',150]]){pin('old',n,x,14,100,'geo','names');marks.at(-1).vis=()=>geoFace()!=='c'&&(x>0||geoFace()!=='a')}
 for(let [i,x] of [-181,-68,60,189].entries()){pin('old',(i+1)+'号機',x,30,94,'old','above');pin('old',(i+1)+'号機',x,9,110,'under','below')}
-pin('ice','陸側遮水壁',30,8.6,249,'under','uIce');pin('ice','陸側遮水壁（海側）',-60,8.6,30,'under','uIce');pin('ice','陸側遮水壁',0,8.6,30,'old','uIce');
+pin('ice','陸側遮水壁',30,8.6,249,'under','uIce');pin('ice','陸側遮水壁（海側）',-60,8.6,30,'under','uIce');pin('ice','陸側遮水壁',0,8.6,30,'old','uIce');pin('sea','海側遮水壁',-150,2.5,-85,'under geo old','uSea');marks.at(-1).vis=()=>current!=='geo'||geoFace()==='o';
 for(let [i,k] of ['intake','pump','mix','shaft','tube','outlet'].entries()){
  let b=document.createElement('button');b.textContent=(i+1)+' '+['取水','移送','希釈','立坑','トンネル','放水口'][i];b.dataset.id=k;b.onclick=()=>{go(i<4?'site':i===4?'section':'end');select(k)};$('chain').append(b)
 }
@@ -264,7 +265,7 @@ function go(key){
  current=key;if(key==='budget'&&window.paintStudy)window.resetStudyFocus?.();let [name,x,z,y,a,b,W,H,v,id]=views[key];focus=new T.Vector3(x,y,z);yaw=a*rad;el=b*rad;zoom=1;
  $('vertical').value=v;$('fade').value=key==='section'?0:key==='land'?7:key==='budget'?82:key==='mono'?49:key==='quay'?72:key==='gw'?91:key==='five'||key==='end'?79:key==='all'?66:key==='whole'?0:key==='under'?80:key==='geo'?88:47;
  for(let [g,s] of Object.entries(switches)){
- s.checked=!(['uGeo','uBase'].includes(g)&&!(key==='geo'&&g==='uGeo')||key==='geo'&&!['uGeo','below','water','terrain','uIce','uSub','uBypass','names'].includes(g)||key==='under'&&!['below','water','terrain','uIce','uSub','uBypass','sPoint','names'].includes(g)||(key==='five'||key==='land')&&g==='above'||key==='land'&&['route','below'].includes(g)||key==='quay'&&['above','route'].includes(g)||key==='budget'&&['route','below'].includes(g)||key==='mono'&&['above','route','below'].includes(g)||key==='gw'&&['above','below','route'].includes(g)||key==='section'&&['above','below'].includes(g));s.disabled=key==='section'&&['above','below'].includes(g);
+ s.checked=!(['uGeo','uFence','uBase'].includes(g)&&!(key==='geo'&&g==='uGeo')||key==='geo'&&!['uGeo','below','water','terrain','uIce','uSea','uSub','uBypass','names'].includes(g)||key==='under'&&!['below','water','terrain','uIce','uSea','uSub','uBypass','sPoint','names'].includes(g)||(key==='five'||key==='land')&&g==='above'||key==='land'&&['route','below'].includes(g)||key==='quay'&&['above','route'].includes(g)||key==='budget'&&['route','below'].includes(g)||key==='mono'&&['above','route','below'].includes(g)||key==='gw'&&['above','below','route'].includes(g)||key==='section'&&['above','below'].includes(g));s.disabled=key==='section'&&['above','below'].includes(g);
  }
  $('fade').disabled=key==='section';$('topView').disabled=key==='section';$('north').hidden=key==='section';$('north').style.display=key==='section'?'none':'grid';
  for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.key===key);

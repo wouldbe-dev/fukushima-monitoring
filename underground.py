@@ -4,6 +4,7 @@ Local metres (+x south, +z west) as in data/viewer.html.gz; heights here are O.P
 Positions are read from TEPCO figures. Depths are not published per well, so the ones below are schematic.
 """
 import json,math,re
+import seawall
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 # d261126_15-j.pdf page 20, blue line (vector); 1.49 km against the published "about 1,500 m"
@@ -38,6 +39,9 @@ def extend(model):
     ice=[o for o in model if o['layer']=='ice'];assert len(ice)==1
     ice[0].update(title='陸側遮水壁（凍土壁・全周）',fact='凍土方式。延長約1,500 m、深さ約30 m（東電公表）。1〜4号機の建屋を囲みます。',
         note='平面の線は東電の2026年11月の図から読み取り。上端・下端は一律の模式値で、凍結管の間隔は省略。凍結の状態は示していません。',parts=[p for path in [RING+RING[:1],*SPURS] for p in walls(path)])
+    sea=[o for o in model if o['layer']=='sea'];assert len(sea)==1
+    sea[0].update(fact='鋼管矢板594本、全長約780 m。長さ約21〜26 mで、下端は互層部の下面より深い所まで届いています（東電 2016年8月）。',
+        note='平面の線、上端・下端の段差は東電の2016年8月の図から読み取り。鋼管1本ごとの形は省略。',parts=seawall.parts())
     have={o['title']:o for o in model};old=have['海側サブドレン 1'];place=pits();spot={}
     fact='建屋まわりの地下水をくみ上げる井戸（サブドレンピット）。';note='位置は東電の図の概読。ポンプの停止水位 T.P.−0.65 m（2021年5月以降）を下回る所まで模式的に描いています。実際の底の深さと口径は未確認。'
     for n,(x,z) in sorted(place.items()):
@@ -56,6 +60,8 @@ def patch(viewer):
     page=viewer.read_text(encoding='utf8');mark='const data=[';at=page.rindex(mark)+len(mark)-1
     model,size=json.JSONDecoder().raw_decode(page[at:])
     page=page[:at]+json.dumps(extend(model),ensure_ascii=False).replace('</','<\\/')+page[at+size:]
+    link='seawall/index-j.html" target="_blank" rel="noopener">海側遮水壁</a>';assert page.count(link)==1
+    page=page.replace(link,link+' <a href="https://www.tepco.co.jp/nu/fukushima-np/handouts/2016/images2/handouts_160818_03-j.pdf#page=11" target="_blank" rel="noopener">海側遮水壁の深さと地質</a>')
     viewer.write_text(page,encoding='utf8')
 def bypass(wells):
     path=lambda p:[wells[str(q)] if isinstance(q,int) else list(q) for q in p]

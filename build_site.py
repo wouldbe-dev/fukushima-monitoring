@@ -46,7 +46,7 @@ def verify(dest):
     for name in ('Fukushima-1F-3D.html','Fukushima-Coast-3D.html'):
         page=(dest/name).read_text(encoding='utf8')
         assert '陸側遮水壁（凍土壁' in page and '山側サブドレン' in page,name
-    assert '"geology":{"a"' in page and '地質断面' in page
+    assert '"geology":{"sea"' in page and '地質断面' in page and '海側遮水壁沿いの断面' in page
     print('Verified coastal view, tracer tables and',len(table),'monthly balances')
 def main(dest):
     dest.mkdir(parents=True,exist_ok=True)

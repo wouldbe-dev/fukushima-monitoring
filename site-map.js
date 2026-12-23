@@ -17,9 +17,9 @@ const geoUnits={
  t2:['富岡層 T2',0x6f8f3c,'泥質部の下に続く、厚さ約100 mとされる地層です。南北断面では、元の図の範囲より深いため描いていません。','中間（約8×10⁻⁷）']
 };
 const siteGround=new T.Group(),siteSea=new T.Group();world.add(siteGround,siteSea);
-const siteUnder=['サブドレン','ドレン・ウェル','地下水バイパス揚水井'];const seaHoles=[],geoFace=()=>el>.03?'o':Math.abs(yaw-Math.PI/2)<.03?'a':Math.abs(yaw-Math.PI)<.03?'b':'o';
+const siteUnder=['サブドレン','ドレン・ウェル','地下水バイパス揚水井'];const seaHoles=[],geoFace=()=>el>.03?'o':Math.abs(yaw-Math.PI/2)<.03?'a':Math.abs(yaw-Math.PI)<.03?layers.uGeo.visible?'b':'c':'o';
 let siteWall,siteChosen=null,siteDots,sitePaintZone=()=>{};
-const siteLayers=['sTank','sBuild','sWaste','sDrain','sPoint','sLine','uBypass','uGeo','uBase'];
+const siteLayers=['sTank','sBuild','sWaste','sDrain','sPoint','sLine','uBypass','uGeo','uFence','uBase'];
 let siteHeightGrid;
 const siteHeight=(()=>{
  const [x0,x1,z0,z1,s]=siteData.grid,n=(x1-x0)/s+1,m=(z1-z0)/s+1,H=siteData.dem.map((v,k)=>{
@@ -114,32 +114,38 @@ const siteHeight=(()=>{
  for(const [k,x,z,name] of [['bypass',55,372,'地下水バイパス揚水井'],['bypass',50,656,'一時貯留タンク'],['bypass',439.2,72.8,'バイパス放水口'],['sub',-216,157,'山側サブドレン'],['sub',37.7,60.5,'海側サブドレン']]){sitePin(name,x,siteHeight(x,z)+3,z,k==='sub'?'uSub':'uBypass',()=>siteShow(say(k).t,say(k).d),1,()=>current==='under');marks.find(m=>m.b.textContent===name).show=['under']}
  siteWall=mesh('uIce',ribbon([...new Map(layers.uIce.children.filter(o=>o.scale.x>1&&o.scale.y<1&&o.position.y>5).map(o=>[o.uuid,[[-1,0],[1,0]].map(([s])=>[o.position.x+s*Math.cos(o.rotation.y)*o.scale.x/2,o.position.z-s*Math.sin(o.rotation.y)*o.scale.x/2])])).values()],6,2),flat(0x7ea6ff,.95,true),say('ice'),20);
 }
+const infoSea=[info.sea[0],info.sea[1]+' '+info.sea[2]];
 // geological sections, offshore borings and the estimated lower face of the sandstone (geology.py)
 {
  const G=siteData.geology,put=(layer,g,color,opacity,site,order=0)=>{const o=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:T.DoubleSide,depthWrite:opacity===1}));o.userData.site=site;o.renderOrder=order;layers[layer].add(o);return o};
  const info=k=>({t:geoUnits[k][0],d:geoUnits[k][2]});
- for(const s of [G.a,G.b]){
-  const tri={},line=[],rows=s.pts.map(p=>{let y=siteHeight(p[0],p[1]);if(y<=-3.9)y=-6;const v=[y];for(const q of p.slice(2))v.push(Math.min(v.at(-1),q===null?v.at(-1):q));if(p[10]===null)v[9]=s.low;v.push(s.low);return v});
+ for(const s of [G.a,G.b,G.sea]){const to=s===G.sea?'uFence':'uGeo';
+  const tri={},line=[],rows=s.pts.map((p,i)=>{let y=s.top?s.top[i]:siteHeight(p[0],p[1]);if(!s.top&&y<=-3.9)y=-6;const v=[y];for(const q of p.slice(2))v.push(Math.min(v.at(-1),q===null?v.at(-1):q));if(p[10]===null)v[9]=s.low;v.push(s.low);return v});
   for(let i=1;i<rows.length;i++){
    const [x,z]=s.pts[i-1],[u,w]=s.pts[i],P=rows[i-1],Q=rows[i];line.push(x,P[0]+.1,z,u,Q[0]+.1,w);
    ['terrace','sand','mud','alt','mud','fine','mud','coarse','mud','t2'].forEach((k,j)=>{if(P[j]-P[j+1]>.01||Q[j]-Q[j+1]>.01)(tri[k]??=[]).push(x,P[j],z,x,P[j+1],z,u,Q[j+1],w,x,P[j],z,u,Q[j+1],w,u,Q[j],w)})
   }
-  for(const [k,t] of Object.entries(tri)){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(t,3));put('uGeo',g,geoUnits[k][1],1,info(k))}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(line,3));layers.uGeo.add(new T.LineSegments(g,new T.LineBasicMaterial({color:0xffffff})))
+  for(const [k,t] of Object.entries(tri)){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(t,3));put(to,g,geoUnits[k][1],1,info(k))}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(line,3));layers[to].add(new T.LineSegments(g,new T.LineBasicMaterial({color:0xffffff})))
  }
+ for(const o of layers.uSea.children.filter(o=>o.scale.y<1&&o.position.y<-5)){const q=new T.Mesh(cube,new T.MeshBasicMaterial({color:0xffffff}));q.position.copy(o.position);q.scale.copy(o.scale);q.scale.z=3;q.rotation.copy(o.rotation);q.userData.site={t:infoSea[0],d:infoSea[1]};layers.uFence.add(q)}
  G.offshore.forEach(([name,top,low],i)=>{const f=[1,.7,.4][i],o=put('uGeo',cyl,0xffffff,1,{t:'海底ボーリング '+name,d:'2022年の調査。海底面は T.P.'+top.toFixed(1)+' m、掘った深さは T.P.'+low.toFixed(1)+' mまで。薄い堆積物の下に、泥岩と砂岩の互層が続くと報告されています。平面の位置は放水トンネルの線上に置いた概略です。'});seaHoles.push(o);o.position.set(-811,(top+low)/2,-30-1000*f);o.scale.set(9,top-low,9)});
  const {x0,z0,d,n,m,y}=G.base,pos=y.flatMap((v,k)=>[x0+k%n*d,v,z0+Math.floor(k/n)*d]),idx=[];for(let k=n;k<n*m;k++)if(k%n)idx.push(k-n-1,k-1,k,k-n-1,k,k-n);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);
  put('uBase',g,0xffe45c,.38,{t:'中粒砂岩層の下面（推定）',d:'2本の断面の深さを縦横に延ばした推定の面です。断面から離れるほど不確かで、実測の等高線ではありません。'},-1);   // before the terrain, which writes depth
  // labels per viewing direction: '' = oblique, 'a' / 'b' = straight at one section
- const label=(name,x,y,z,faces,act)=>{sitePin(name,x,y,z,'uGeo',act,0,()=>faces.includes(geoFace())&&(w>600||!name.startsWith('T.P.')||y%40===0));marks.find(q=>q.id==='-'&&q.g==='uGeo'&&q.p.x===x&&q.p.y===y&&q.p.z===z).show=['geo']};
+ const label=(name,x,y,z,faces,act,g='uGeo')=>{sitePin(name,x,y,z,g,act,0,()=>faces.includes(geoFace())&&(w>600||g==='uFence'||!name.startsWith('T.P.')||y%40===0));marks.find(q=>q.id==='-'&&q.g===g&&q.p.x===x&&q.p.y===y&&q.p.z===z).show=['geo']};
  for(const [k,x,y,z,f] of [['terrace',-20,31,700,'oa'],['sand',-20,12,420,'oa'],['alt',-20,8,620,'oa'],['mud',-20,-22,560,'oa'],['t2',-20,-50,420,'oa'],['terrace',-595,28,100,'b'],['sand',-420,3,100,'b'],['alt',-420,-9.5,100,'b'],['mud',-420,-26,100,'b']])label(geoUnits[k][0],x,y,z,f,()=>siteShow(info(k).t,info(k).d));
  label('海底ボーリング',-811,-8,-430,'o',()=>siteShow('海底ボーリング','白い3本の柱です。2022年に、放水口に向かう沖合約400 m・700 m・1,000 mで行われた調査の海底面と掘った深さを示します。'));
+ for(const [k,x,y] of [['sand',-60,-10],['alt',150,-17],['mud',-60,-17],['fine',-100,-25.8]])label(geoUnits[k][0],x,y,-90,'oc',()=>siteShow(info(k).t,info(k).d),'uFence');
+ label('海側遮水壁の下端',-230,-22.6,-90,'c',()=>siteShow(...infoSea),'uFence');
+ for(const y of [0,-10,-20,-30])label('T.P. '+(y<0?'−'+-y:y)+' m',330,y,-90,'c',()=>siteShow('高さの目盛り','T.P. は東京湾平均海面を基準にした高さです。0 mがおよその海面です。'),'uFence');
+ for(const [t,x] of [['南',310],['4号機の前',189],['3号機の前',60],['2号機の前',-68],['1号機の前',-181],['北',-320]])label(t,x,7,-90,'c',()=>{},'uFence');
  for(const y of [40,20,0,-20,-40]){const t='T.P. '+(y<0?'−'+-y:y)+' m',f=()=>siteShow('高さの目盛り','T.P. は東京湾平均海面を基準にした高さです。0 mがおよその海面です。');label(t,-20,y,1500,'a',f);if(y>-40)label(t,820,y,100,'b',f)}
  for(const [t,x,y,z,f] of [['陸側（西）',-20,52,1400,'a'],['海側（東）',-20,52,-130,'a'],['南',700,52,100,'b'],['北',-1700,52,100,'b']])label(t,x,y,z,f,()=>{});
  for(const [k,[name,color,,perm]] of Object.entries(geoUnits)){const r=document.createElement('tr'),b=document.createElement('button');r.innerHTML='<td></td><td>'+perm+'</td>';b.style.cssText='padding:2px 7px;font-size:12px;white-space:nowrap';b.innerHTML='<i style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name;b.onclick=()=>siteShow(info(k).t,info(k).d);r.firstChild.append(b);$('geoKey').append(r)}
  const face=(x,z,a,W,v)=>()=>{go('geo');$('vertical').value=v;focus.set(x,-6,z);yaw=a*rad;el=0;zoom=Math.max(.52,Math.max(views.geo[6],views.geo[7]*w/h)/W);draw()};
- $('geoA').onclick=face(-20,660,90,1980,6);$('geoB').onclick=face(-475,100,180,2950,10);$('geoC').onclick=()=>go('geo')
+ $('geoA').onclick=face(-20,660,90,1980,6);$('geoB').onclick=face(-475,100,180,2950,10);$('geoS').onclick=()=>{go('geo');for(const k of ['uGeo','below','terrain','water','uIce','uSub','uBypass'])switches[k].checked=false;switches.uFence.checked=true;$('vertical').value=9;$('fade').value=100;focus.set(0,-13,-90);yaw=180*rad;el=0;zoom=Math.max(.52,Math.max(views.geo[6],views.geo[7]*w/h)/800);siteShow(...infoSea)};$('geoC').onclick=()=>go('geo')
 }
 function sitePin(name,x,y,z,g,act,rank=1,vis){
  pin('whole',name,x,y,z,g==='sPoint'?'whole under':'whole',g);const m=marks.pop();m.b.onclick=act;m.rank=rank;m.vis=vis;m.id='-';
@@ -207,7 +213,7 @@ function siteChart(p,key,nu){
 }
 function siteDraw(){
  const on=siteOn();for(const k of siteLayers){layers[k].visible=on&&switches[k].checked;switches[k].parentElement.style.display=on?'':'none'}
- siteGround.visible=on&&switches.terrain.checked;siteSea.visible=on&&switches.water.checked;for(const k of ['uIce','uSub'])layers[k].visible=switches[k].checked&&(on||layers.below.visible);siteWall.visible=current==='whole';$('geoBox').hidden=!layers.uGeo.visible;for(const o of seaHoles)o.visible=geoFace()==='o';if(on)layers.terrain.visible=layers.water.visible=false
+ siteGround.visible=on&&switches.terrain.checked;siteSea.visible=on&&switches.water.checked;for(const k of ['uIce','uSea','uSub'])layers[k].visible=switches[k].checked&&(on||layers.below.visible);siteWall.visible=current==='whole';$('geoBox').hidden=current!=='geo';for(const o of seaHoles)o.visible=geoFace()==='o';if(on)layers.terrain.visible=layers.water.visible=false
 }
 function sitePick(px,py){
  if(!siteOn())return false;let best=null,d=12;
